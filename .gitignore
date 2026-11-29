@@ -1,0 +1,49 @@
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+._*
+Thumbs.db
+
+# ── Secrets ───────────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ── Go ────────────────────────────────────────────────────────────────────────
+# Binary anchored to the repo root so it never matches the cmd/beerme/ source.
+/beerme
+/bin/
+*.test
+*.out
+*.coverprofile
+/coverage.html
+# Local workspace pointing at sibling Portiko/Poikile checkouts; go.mod must
+# build without it.
+go.work
+go.work.sum
+
+# ── Node / Vite ───────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+.vite/
+# Built SPA, embedded via //go:embed. Keep a placeholder index.html committed
+# so `go build ./...` works from a clean checkout.
+web/dist/*
+!web/dist/index.html
+
+# ── Local data ────────────────────────────────────────────────────────────────
+# Poikile filesystem store (STORAGE_DIR) and local uploads in development.
+/storage/
+/tmp/
+
+# ── Editors ───────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+
+# ── Transient agent state ─────────────────────────────────────────────────────
+CERBERUS.md
+/.claude/worktrees/
+/.claude/settings.local.json
+/.scratch/

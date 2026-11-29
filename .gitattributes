@@ -1,0 +1,29 @@
+# Normalize line endings to LF on commit
+* text=auto eol=lf
+
+*.go text eol=lf
+*.sql text eol=lf
+*.svelte text eol=lf
+*.ts text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+
+# Feed golden files: iCalendar requires CRLF (RFC 5545), so the bytes are the
+# thing under test. Never convert them.
+*.ics -text
+**/testdata/**/*.ics -text
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
