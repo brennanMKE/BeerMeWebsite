@@ -1,6 +1,6 @@
 # PRD — Beer Beer Beer Me (beerbeerbeer.me), modernized
 
-**Status:** Draft, ready to build. No code written.
+**Status:** Building. Milestones 1–2 in progress.
 **Written:** 2026-11-29
 **Replaces:** the static site in `~/Developer/brennanMKE/beerbeerbeer.me` plus the Apache CGI scripts that generate its feeds.
 
@@ -11,6 +11,8 @@ beerbeerbeer.me runs **SF Beer**, a monthly social for Swift developers (or anyo
 The new site is one Go binary with PostgreSQL and a Svelte single-page app. Organizers sign in with a passkey through **Portiko**, running inside the same binary. Images live in S3 through **Poikile**. Events are entered in an admin screen, the feeds are generated from the database, and announcements go out to **Bluesky and a new Mastodon account** on a schedule.
 
 Every public URL that exists today keeps working.
+
+Two more integrations, added after the first draft: every event gets a tracked short link from **ShortLinks** at `go.beerbeerbeer.me` (§5.6), and events are kept in step with a **Luma** calendar, where people RSVP (§5.7). The admin section follows OpenCircuitSF's (§5.2).
 
 ## 2. Goals and non-goals
 
@@ -23,10 +25,12 @@ Every public URL that exists today keeps working.
 5. **Automatic posting to Bluesky and Mastodon**: an announcement when an event is published, a reminder before it, and a cancellation notice if it is cancelled.
 6. **Valid feeds.** Fix the defects in the current ones (§4.3) without changing their URLs.
 7. **Room for more cities.** The `/sf/` path implies chapters; the data model has them from day one even though SF is the only one.
+8. **Tracked short links** for every event, minted through ShortLinks at `go.beerbeerbeer.me`, used in social posts and printed material.
+9. **Luma in step with the site**: each event is on the chapter's Luma calendar, and the admin shows where they differ.
 
 ### Non-goals (for v1)
 
-- RSVPs, attendee accounts, or any sign-in for the public. Visitors never sign in.
+- RSVPs, attendee accounts, or any sign-in for the public. Visitors never sign in. RSVPs, where wanted, happen on Luma (§5.7), not on this site.
 - A mailing list or email newsletter.
 - Passwords, magic links, or social login. Passkeys only.
 - Reading replies or engagement back from Bluesky or Mastodon.
@@ -94,7 +98,9 @@ Because today's iCal UIDs are random per request, there is nothing to preserve t
 
 ### 5.2 Admin (organizers)
 
-All under `/admin/`, behind a Portiko session.
+All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admin** (`~/Developer/OpenCircuitSF/Website/web/src/views/Admin.svelte`, `web/src/views/admin/`, `web/src/lib/adminRouter.ts`): the same navigation shell, History API router, list-then-editor screens, dashboard of what needs attention, and the same server-side split (`internal/handlers` for admin JSON, `internal/auth` middleware). Adapt its components; drop what is OpenCircuitSF-specific (workshops, mailing, flyers, guides, CRT).
+
+- **Dashboard**: the next event and its readiness (venue, images, short link, Luma, social posts scheduled), failed posts, Luma differences.
 
 - **Events**: create, edit, duplicate (the usual case: same time, new bar), publish, unpublish, cancel. Draft events do not appear anywhere public.
 - **Venues**: name, address, Yelp URL, map URL, default photo. Venues are reused (Fieldwork has hosted twice).
@@ -103,6 +109,7 @@ All under `/admin/`, behind a Portiko session.
 - **Organizers**: invite by code, remove, mark admin. Admin only.
 - **Social posts**: see and edit the drafts for each event before they go out (§5.4).
 - **Audit log**: who changed what, when.
+- **Short links** and **Luma** status per event (§5.6, §5.7).
 
 ### 5.3 Authentication (Portiko, embedded)
 
@@ -145,6 +152,28 @@ Follow Agora's pattern (`~/Developer/Kolonnade/Agora/internal/assets`, `internal
 - Long `Cache-Control` with content-hashed URLs for public images, so Apache or a CDN can cache them.
 - **Migration**: import every image in the old `sf/` directory (banners, photos, profile) into the SF bucket, attach them to the right events and chapter, and 301 the old paths. The oversized `banner (too big).png` is not migrated.
 
+### 5.6 Short links (ShortLinks)
+
+[ShortLinks](https://github.com/brennanMKE/ShortLinks) (`~/Developer/brennanMKE/ShortLinks`) is the self-hosted shortener already running for other sites. Reference client: OpenCircuitSF's `internal/shortlinks` and `internal/guideposts/links.go` (adapt, keep the tests).
+
+- **New ShortLinks instance** at `go.beerbeerbeer.me` (its own systemd service, port, database and passkeys, as in `~/Developer/AWS/ShortLinks.md`). It is a separate website and deployment, not part of the beerme binary. If a shorter domain is bought later, only `SHORTLINKS_URL` and the instance's `BASE_URL` change; stored links keep their keys.
+- **Client config**: `SHORTLINKS_URL` (default `https://go.beerbeerbeer.me`) and `SHORTLINKS_TOKEN` (an API token, `slk_…`, from a service account on that instance). Unset means the feature is off and the admin says so.
+- **Per event**: one campaign per event (slug from chapter + date + venue, e.g. `sf-2026-11-10-crafty-fox`) and one link per channel (`bluesky`, `mastodon`, `luma`, `print`), each pointing at the event's anchor with UTM parameters. A custom alias for the main link (`go.beerbeerbeer.me/sf-crafty-fox`). Minted when the event is published, idempotently (ShortLinks de-duplicates on destination), never inside a database transaction.
+- **Used by**: social post templates (`{short_url}`), the Luma description, and a QR code (ShortLinks' `LinkQRSVG`) downloadable in admin for printing at the bar.
+- **Stats**: the event's campaign click totals shown in admin (`CampaignStats`).
+- Stored per event: `short_campaign`, and per channel the short key and URL (`event_links` table).
+
+### 5.7 Luma
+
+Luma is where people RSVP and discover the event. Two levels, the first in v1:
+
+1. **Check (v1, no API key)**: read the chapter's Luma calendar through its **public iCal feed**, match Luma events to site events by pinned URL, then by date and title, and show in admin and on the dashboard which published events are not on Luma, which differ (title, time, venue/address) and which Luma events are not on the site. Reference: OpenCircuitSF's `internal/luma` (`checker.go`, `ical.go`, `match.go`, with testdata) and its `luma_calendar_id` server setting and `luma_pin_url` per event.
+2. **Publish (later, needs Luma Plus API)**: create and update the Luma event from the site through Luma's API (`LUMA_API_KEY`), so organizers enter an event once. Until then, organizers create the Luma event by hand from a "copy for Luma" panel (title, time, address, description with the short link and banner download) and paste its URL back.
+
+- Per chapter: `luma_calendar_id` (or `off`). Per event: `luma_url` (pinned, `https://luma.com/…` or `lu.ma/…`).
+- The public page shows **RSVP on Luma** on an event that has a `luma_url`; the feeds and `events.json` carry it too.
+- The Luma check is cached and never blocks a page; a Luma outage shows as `unreachable` in admin.
+
 ## 6. Architecture
 
 ### 6.1 Shape
@@ -162,6 +191,8 @@ Browser ── Apache (TLS, www.beerbeerbeer.me, sf.beerbeerbeer.me) ── beer
                                                        PostgreSQL ───────┤  schemas: public, portiko
                                                        S3 (Poikile) ─────┘
                                                        Bluesky / Mastodon APIs (outbound)
+                                                       ShortLinks at go.beerbeerbeer.me (outbound, API token)
+                                                       Luma calendar iCal feed (outbound, read-only)
 ```
 
 One binary, one systemd unit, one database. The SPA is built by Vite and embedded with `//go:embed`.
@@ -190,6 +221,8 @@ internal/idp/        embedded Portiko provider
 internal/auth/       relying party, organizers, invites, middleware
 internal/assets/     Poikile wiring and resolver
 internal/social/     bluesky, mastodon, outbox worker, templates
+internal/shortlinks/ ShortLinks client (adapted from OpenCircuitSF)
+internal/luma/       Luma calendar check (adapted from OpenCircuitSF)
 internal/api/        JSON API for the SPA
 internal/web/        SPA serving, meta-tag injection, legacy redirects
 migrations/          NNNN_name.sql
@@ -207,12 +240,13 @@ Link previews (Bluesky, Mastodon, iMessage, Slack) do not run JavaScript. For `/
 
 - `chapters` (id, slug, name, description, time_zone, default_start, default_end, profile_asset, banner_asset, bluesky_did, hashtags, created_at, …)
 - `venues` (id, chapter_id, name, address, yelp_url, map_url, photo_asset)
-- `events` (id uuid, chapter_id, venue_id, title, starts_at timestamptz, ends_at, status `draft|published|cancelled`, banner_asset, photo_asset, notes, sequence, published_at, updated_at)
+- `events` (id uuid, chapter_id, venue_id, title, starts_at timestamptz, ends_at, status `draft|published|cancelled`, banner_asset, photo_asset, notes, sequence, luma_url, published_at, updated_at)
 - `assets` (id, chapter_id, kind, content_type, width, height, alt_text, original_filename, created_by)
 - `organizers` (portiko_subject, display_name, is_admin, created_at, disabled_at), `chapter_organizers`
 - `invites` (code hash, created_by, expires_at, used_by)
 - `social_connections` (chapter_id, network, handle/instance, encrypted credentials, status)
 - `social_posts` (id, event_id, kind, network, body, scheduled_at, state, idempotency_key, remote_id, remote_url, attempts, last_error)
+- `event_links` (event_id, channel, short_key, short_url, campaign_slug, created_at)
 - `audit_log` (actor, action, subject, before/after JSON, at)
 - `server_settings` (key, value)
 
@@ -223,19 +257,20 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 1. Import `sf/events.json` (13 events, Trick Dog 2025-01-14 through Crafty Fox 2026-11-10) as published SF events, creating venues from `location`, `address`, `yelp`.
 2. Import images from the old `sf/` and `images/` directories into Poikile and attach them.
 3. Store the Bluesky DID and connect the Bluesky app password; create and connect the Mastodon account.
+3a. Stand up the ShortLinks instance at `go.beerbeerbeer.me` (DNS, cert, vhost, systemd, database), create its service account and API token. Set the Luma calendar id.
 4. Run the new binary beside Apache's CGI on a staging host name; diff the feeds against the old ones (same events, same times).
 5. Switch Apache's `www.beerbeerbeer.me` vhost to proxy to the Go app. Keep `sf.beerbeerbeer.me/.well-known/atproto-did` working before, during and after.
 6. Keep the old repository and CGI scripts in place, disabled, for one month for rollback.
 
 ## 8. Configuration (environment)
 
-`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials), `PORTIKO_EMBEDDED=1`, `PORTIKO_CRYPTO_KEY`, `PORTIKO_REGISTRATION`, `PORTIKO_BOOTSTRAP_CODE`, `PORTIKO_PASSWORDS=off`, `PORTIKO_SMTP_*`, `PORTIKO_EMAIL_FROM`, `PORTIKO_TRUSTED_PROXIES`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN`, `SOCIAL_PAUSED`. Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file.
+`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials), `PORTIKO_EMBEDDED=1`, `PORTIKO_CRYPTO_KEY`, `PORTIKO_REGISTRATION`, `PORTIKO_BOOTSTRAP_CODE`, `PORTIKO_PASSWORDS=off`, `PORTIKO_SMTP_*`, `PORTIKO_EMAIL_FROM`, `PORTIKO_TRUSTED_PROXIES`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN`, `SOCIAL_PAUSED`, `SHORTLINKS_URL`, `SHORTLINKS_TOKEN`, `LUMA_API_KEY` (later). Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file.
 
 ## 9. Quality bar
 
 - `go test ./...` with a real PostgreSQL (test database per package), `go vet`, `staticcheck`.
 - Golden-file tests for every feed and the fragment; feeds pass W3C and iCal validation.
-- Bluesky and Mastodon clients tested against `httptest` servers; never call the real networks in tests.
+- Bluesky, Mastodon, ShortLinks and Luma clients tested against `httptest` servers and testdata; never call the real networks in tests.
 - `npm run check` and `npm test` in `web/`.
 - Accessibility: images have alt text (required at upload), color contrast passes, keyboard-usable admin.
 - Security: CSRF protection on every state-changing API call, strict CSP, host-only cookies, credentials encrypted at rest, rate limits on the API, no secrets in logs.
@@ -245,9 +280,10 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 1. **Skeleton** — Go module, config, migrations, embedded SPA placeholder, health check, CI.
 2. **Read-only public site** — chapters, venues, events schema; legacy import; `/`, `/sf/`, all feeds, fragment, events.json, redirects. Feature parity with today.
 3. **Sign-in** — embedded Portiko, passkey enrollment with bootstrap code, organizers and invites.
-4. **Admin** — events, venues, chapters CRUD; audit log.
+4. **Admin** — OpenCircuitSF-style shell; events, venues, chapters CRUD; dashboard; audit log.
 5. **Images** — Poikile upload, processing, serving; migrate legacy images.
 6. **Social** — Bluesky and Mastodon connections, templates, outbox worker, dry run.
+6a. **Short links and Luma** — ShortLinks instance at `go.beerbeerbeer.me`, client, per-event campaigns, QR; Luma iCal check and "copy for Luma".
 7. **Cutover** — deploy, Apache switch, verify feeds and the Bluesky handle, retire CGI.
 
 ## 11. Open questions
@@ -257,4 +293,6 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 - **Q3.** Same EC2 host as today, or a new one? Is PostgreSQL already on it?
 - **Q4.** Should the `sf.beerbeerbeer.me` host serve anything besides the atproto DID (e.g. redirect to `/sf/`)?
 - **Q5.** Keep the `/sf/events` HTML fragment indefinitely, or retire it after checking server logs for outside users?
+- **Q7.** Is a shorter domain for ShortLinks coming? `go.beerbeerbeer.me` until then.
+- **Q8.** Which Luma calendar (id) is SF Beer's, and is a Luma Plus API key available for publishing to Luma, or is the read-only check enough?
 - **Q6.** Reminder timing and lead time for announcements (defaults proposed: announce on publish, reminder at 10:00 on the day).

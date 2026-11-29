@@ -30,7 +30,7 @@ npm-debug.log*
 # Built SPA, embedded via //go:embed. Keep a placeholder index.html committed
 # so `go build ./...` works from a clean checkout.
 web/dist/*
-!web/dist/index.html
+!web/dist/.gitkeep
 
 # ── Local data ────────────────────────────────────────────────────────────────
 # Poikile filesystem store (STORAGE_DIR) and local uploads in development.

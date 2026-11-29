@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>SF Beer - San Francisco</title>
+    <link>https://www.beerbeerbeer.me/sf/</link>
+    <description>A monthly social for Swift developers.</description>
+    <language>en-us</language>
+    <lastBuildDate>Fri, 20 Nov 2026 17:00:00 +0000</lastBuildDate>
+    <atom:link href="https://www.beerbeerbeer.me/sf/rss" rel="self" type="application/rss+xml"></atom:link>
+    <item>
+      <title>Café Ünïcode</title>
+      <link>https://www.beerbeerbeer.me/sf/#event-33333333-3333-4333-8333-333333333333</link>
+      <guid isPermaLink="false">33333333-3333-4333-8333-333333333333@beerbeerbeer.me</guid>
+      <pubDate>Wed, 25 Nov 2026 18:00:00 +0000</pubDate>
+      <description>Café Ünïcode; with, escapes, Tuesday, December 8, 2026 at 6:00 PM. 1 Long Street Name That Goes On And On, San Francisco, CA 94110.</description>
+    </item>
+    <item>
+      <title>Cancelled: Fieldwork</title>
+      <link>https://www.beerbeerbeer.me/sf/#event-44444444-4444-4444-8444-444444444444</link>
+      <guid isPermaLink="false">44444444-4444-4444-8444-444444444444@beerbeerbeer.me</guid>
+      <pubDate>Thu, 26 Nov 2026 18:00:00 +0000</pubDate>
+      <description>Cancelled: Fieldwork, Tuesday, January 12, 2027 at 6:00 PM.</description>
+    </item>
+    <item>
+      <title>Crafty Fox</title>
+      <link>https://www.beerbeerbeer.me/sf/#event-22222222-2222-4222-8222-222222222222</link>
+      <guid isPermaLink="false">22222222-2222-4222-8222-222222222222@beerbeerbeer.me</guid>
+      <pubDate>Tue, 10 Nov 2026 08:00:00 +0000</pubDate>
+      <description>Crafty Fox, Tuesday, November 10, 2026 at 6:00 PM. 1700 Mission St San Francisco, CA 94103. Yelp: https://www.yelp.com/biz/the-crafty-fox-ale-house-san-francisco</description>
+    </item>
+    <item>
+      <title>Spark Social SF</title>
+      <link>https://www.beerbeerbeer.me/sf/#event-11111111-1111-4111-8111-111111111111</link>
+      <guid isPermaLink="false">11111111-1111-4111-8111-111111111111@beerbeerbeer.me</guid>
+      <pubDate>Wed, 21 May 2025 07:00:00 +0000</pubDate>
+      <description>Spark Social SF, Wednesday, May 21, 2025 at 6:30 PM. 601 Mission Bay Blvd N San Francisco, CA. Yelp: https://www.yelp.com/biz/spark-social-sf-san-francisco</description>
+    </item>
+  </channel>
+</rss>

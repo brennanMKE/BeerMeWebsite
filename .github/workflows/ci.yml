@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CI: "1"
+      GOWORK: "off"
+      GOPRIVATE: github.com/Kolonnade/*
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Portiko and Poikile are private modules: KOLONNADE_TOKEN is a
+      # read-only token for the Kolonnade repositories.
+      - name: Private modules
+        run: git config --global url."https://x-access-token:${{ secrets.KOLONNADE_TOKEN }}@github.com/Kolonnade/".insteadOf "https://github.com/Kolonnade/"
+      - name: Web
+        working-directory: web
+        run: npm ci && npm run check && npm test && npm run build
+      - name: Go
+        run: |
+          go vet ./...
+          go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+          go test ./...

@@ -1,0 +1,127 @@
+// Command beerme is the beerbeerbeer.me server.
+//
+//	beerme                       serve (migrates first)
+//	beerme migrate               apply migrations and exit
+//	beerme import-legacy <dir>   import the old static site at dir
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Kolonnade/Poikile/bucket"
+	pstore "github.com/Kolonnade/Poikile/store"
+	pfs "github.com/Kolonnade/Poikile/store/fs"
+	s3store "github.com/Kolonnade/Poikile/store/s3"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
+
+	"github.com/brennanMKE/BeerMeWebsite/internal/api"
+	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
+	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/config"
+	"github.com/brennanMKE/BeerMeWebsite/internal/db"
+	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/web"
+	webdist "github.com/brennanMKE/BeerMeWebsite/web"
+)
+
+func main() {
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if err := run(log, os.Args[1:]); err != nil {
+		log.Error("beerme", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger, args []string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cfg, err := config.Load(".env")
+	if err != nil {
+		return err
+	}
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := db.Migrate(ctx, pool, log); err != nil {
+		return err
+	}
+	store := &chapters.Store{Pool: pool}
+	prov, err := provider(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	as := &assets.Service{Provider: prov, Template: bucket.Baseline(cfg.BaseURL), Prefix: cfg.BucketPrefix,
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: store, Pool: pool}
+
+	cmd := ""
+	if len(args) > 0 {
+		cmd = args[0]
+	}
+	switch cmd {
+	case "migrate":
+		return nil
+	case "import-legacy":
+		if len(args) != 2 {
+			return errors.New("usage: beerme import-legacy <dir of the old beerbeerbeer.me site>")
+		}
+		return legacy.Import(ctx, pool, as, args[1], log)
+	case "", "serve":
+	default:
+		return fmt.Errorf("unknown command %q", cmd)
+	}
+
+	dist, err := fs.Sub(webdist.Dist, "dist")
+	if err != nil {
+		return err
+	}
+	site := &api.Site{Store: store, BaseURL: cfg.BaseURL, Now: time.Now}
+	srv := &web.Server{Site: site, Assets: as, Dist: dist, BaseURL: cfg.BaseURL, Log: log}
+	hs := &http.Server{Addr: cfg.ListenAddr, Handler: srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		hs.Shutdown(sctx)
+	}()
+	log.Info("listening", "addr", cfg.ListenAddr, "base_url", cfg.BaseURL)
+	if err := hs.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// provider builds Poikile's store: a directory in development, an
+// S3-compatible endpoint (MinIO), or AWS with the default credential chain.
+func provider(ctx context.Context, c *config.Config) (pstore.Provider, error) {
+	switch {
+	case c.StorageDir != "":
+		return pfs.New(c.StorageDir, pfs.Options{Secret: []byte(c.CookieKey)})
+	case c.S3Endpoint != "":
+		return s3store.FromStatic(c.S3Endpoint, c.S3AccessKey, c.S3SecretKey, s3store.Options{Region: c.S3Region, AllowUnsupported: true})
+	default:
+		opts := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(c.S3Region)}
+		if c.AWSProfile != "" {
+			opts = append(opts, awsconfig.WithSharedConfigProfile(c.AWSProfile))
+		}
+		cfg, err := awsconfig.LoadDefaultConfig(ctx, opts...)
+		if err != nil {
+			return nil, fmt.Errorf("aws config: %w", err)
+		}
+		return s3store.New(awss3.NewFromConfig(cfg), s3store.Options{Region: aws.ToString(&cfg.Region)}), nil
+	}
+}

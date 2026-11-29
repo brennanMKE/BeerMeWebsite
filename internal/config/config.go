@@ -1,0 +1,107 @@
+// Package config loads the server's settings from the environment (PRD §8).
+package config
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"strings"
+)
+
+// Config is the server configuration.
+type Config struct {
+	BaseURL     string // public origin, e.g. https://www.beerbeerbeer.me
+	ListenAddr  string
+	DatabaseURL string
+	CookieKey   string // secret for signed values (and the fs store's upload signing)
+
+	// Storage: STORAGE_DIR selects the filesystem store (development);
+	// otherwise S3, with S3_ENDPOINT for an S3-compatible server (MinIO).
+	StorageDir   string
+	S3Region     string
+	S3Endpoint   string
+	S3AccessKey  string
+	S3SecretKey  string
+	AWSProfile   string
+	BucketPrefix string
+}
+
+// Host is the host of BaseURL, e.g. www.beerbeerbeer.me.
+func (c *Config) Host() string {
+	u, _ := url.Parse(c.BaseURL)
+	return u.Host
+}
+
+// Load reads the environment, after filling unset variables from the
+// .env file at envFile when it exists.
+func Load(envFile string) (*Config, error) {
+	if envFile != "" {
+		if err := loadDotEnv(envFile); err != nil {
+			return nil, err
+		}
+	}
+	c := &Config{
+		BaseURL:      strings.TrimRight(get("BASE_URL", "http://localhost:8090"), "/"),
+		ListenAddr:   get("LISTEN_ADDR", "127.0.0.1:8090"),
+		DatabaseURL:  os.Getenv("DATABASE_URL"),
+		CookieKey:    os.Getenv("COOKIE_KEY"),
+		StorageDir:   os.Getenv("STORAGE_DIR"),
+		S3Region:     get("S3_REGION", "us-west-2"),
+		S3Endpoint:   os.Getenv("S3_ENDPOINT"),
+		S3AccessKey:  os.Getenv("S3_ACCESS_KEY"),
+		S3SecretKey:  os.Getenv("S3_SECRET_KEY"),
+		AWSProfile:   os.Getenv("AWS_PROFILE"),
+		BucketPrefix: get("BUCKET_PREFIX", "beerme-dev-"),
+	}
+	var errs []error
+	if c.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+	if u, err := url.Parse(c.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		errs = append(errs, fmt.Errorf("BASE_URL %q must be an http(s) origin", c.BaseURL))
+	}
+	if len(c.CookieKey) < 32 {
+		errs = append(errs, errors.New("COOKIE_KEY must be at least 32 characters (openssl rand -hex 32)"))
+	}
+	return c, errors.Join(errs...)
+}
+
+func get(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// loadDotEnv sets KEY=VALUE lines from path for keys not already set.
+func loadDotEnv(path string) error {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(strings.TrimPrefix(line, "export "), "=")
+		if !ok {
+			continue
+		}
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
+			v = v[1 : len(v)-1]
+		}
+		if _, set := os.LookupEnv(k); !set {
+			os.Setenv(k, v)
+		}
+	}
+	return sc.Err()
+}
