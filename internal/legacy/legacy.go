@@ -32,7 +32,8 @@ const (
 
 // eventImages maps an event date to its banner and photo in sf/. The old
 // events.json had no image fields; this is read from the file names and the
-// old repository's history (banner-fieldwork.jpg was added for 2026-10-06).
+// files' dates on the live server (banner-fieldwork.jpg dates from the
+// January 2026 Fieldwork night and was shown again for October's).
 var eventImages = map[string][2]string{
 	"2025-02-18": {"banner-little-skillet.png", ""},
 	"2025-03-11": {"banner-mission-bowling-club.jpg", ""},
@@ -40,6 +41,7 @@ var eventImages = map[string][2]string{
 	"2025-05-21": {"banner-sparksocialsf.png", "sparksocialsf-firepit.jpg"},
 	"2025-07-16": {"banner-standarddeviant2.jpg", "standarddeviant2-beer.jpg"},
 	"2025-08-20": {"banner-zeitgeist.jpg", ""},
+	"2026-01-13": {"banner-fieldwork.jpg", ""},
 	"2026-02-17": {"banner-barebottle.jpg", "barebottle.jpg"},
 	"2026-05-19": {"banner-biergarten.jpg", "biergarten.jpg"},
 	"2026-10-06": {"banner-fieldwork.jpg", "fieldwork.jpg"},
