@@ -29,6 +29,7 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
 	"github.com/brennanMKE/BeerMeWebsite/internal/mcpserver"
 	"github.com/brennanMKE/BeerMeWebsite/internal/operations"
+	"github.com/brennanMKE/BeerMeWebsite/internal/social"
 	"github.com/brennanMKE/BeerMeWebsite/internal/testdb"
 )
 
@@ -69,6 +70,7 @@ type harness struct {
 	adminID string // an admin organizer
 	orgID   string // an organizer who is not an admin
 	log     *bytes.Buffer
+	social  *social.Service
 }
 
 // setup imports the real old events.json and serves /api/v1, /mcp and
@@ -101,8 +103,10 @@ func setup(t *testing.T) *harness {
 	h.keys = &apikeys.Store{Pool: pool}
 	site := &api.Site{Store: store, BaseURL: base, Now: time.Now}
 	deps := &apiv1.Deps{BaseURL: base, Keys: h.keys, Sessions: fakeSessions{pool, base}}
-	reg, extra := operations.Build(operations.Deps{Site: site, Keys: h.keys, BaseURL: base, Log: log,
-		Admin: &admin.Service{Pool: pool, Store: store, Assets: as, BaseURL: base}}, nil)
+	sealer, _ := social.NewSealer(bytes.Repeat([]byte{5}, 32))
+	h.social = &social.Service{Pool: pool, Store: store, BaseURL: base, Sealer: sealer, DryRun: true, Log: log}
+	reg, extra := operations.Build(operations.Deps{Site: site, Keys: h.keys, BaseURL: base, Log: log, Social: h.social,
+		Admin: &admin.Service{Pool: pool, Store: store, Assets: as, BaseURL: base, Hooks: h.social}}, nil)
 	deps.Extra = extra
 	h.reg = reg
 	mux := http.NewServeMux()

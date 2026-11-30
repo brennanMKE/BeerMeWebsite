@@ -63,6 +63,9 @@ type Operation struct {
 	PublicEffect string
 	// NoMCP is why an admin operation is not an MCP tool; "" means it is.
 	NoMCP string
+	// SessionNote is what a SessionOnly refusal tells an API key to do
+	// instead; "" is the API keys screen.
+	SessionNote string
 	// AdminMCP also lists a Public operation on the admin MCP server.
 	AdminMCP bool
 	// Multipart takes multipart/form-data over REST (an upload). Its In

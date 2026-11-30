@@ -39,6 +39,7 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
 	"github.com/brennanMKE/BeerMeWebsite/internal/mcpserver"
 	"github.com/brennanMKE/BeerMeWebsite/internal/operations"
+	"github.com/brennanMKE/BeerMeWebsite/internal/social"
 	"github.com/brennanMKE/BeerMeWebsite/internal/web"
 	webdist "github.com/brennanMKE/BeerMeWebsite/web"
 )
@@ -121,8 +122,24 @@ func run(log *slog.Logger, args []string) error {
 	if cfg.SignInEnabled() {
 		deps.Sessions = signIn
 	}
-	reg, extra := operations.Build(operations.Deps{Site: site, Keys: keys, BaseURL: cfg.BaseURL, Log: log,
-		Admin: &admin.Service{Pool: pool, Store: store, Assets: as, BaseURL: cfg.BaseURL}}, deps.AuthFailLimit)
+	sealer, err := social.NewSealer(cfg.EncryptionKey)
+	if err != nil {
+		return err
+	}
+	posts := &social.Service{Pool: pool, Store: store, BaseURL: cfg.BaseURL, Sealer: sealer,
+		DryRun: cfg.SocialDryRun, EnvPaused: cfg.SocialPaused, Images: social.AssetImages{Assets: as}, Log: log}
+	if sealer == nil {
+		log.Warn("social posting is off: ENCRYPTION_KEY is unset")
+	}
+	if cfg.SocialDryRun {
+		log.Info("social posting is a dry run (SOCIAL_DRY_RUN): posts are recorded, not sent")
+	}
+	if cfg.SocialPaused {
+		log.Info("social posting is paused (SOCIAL_PAUSED)")
+	}
+	go posts.Run(ctx)
+	reg, extra := operations.Build(operations.Deps{Site: site, Keys: keys, BaseURL: cfg.BaseURL, Log: log, Social: posts,
+		Admin: &admin.Service{Pool: pool, Store: store, Assets: as, BaseURL: cfg.BaseURL, Hooks: posts}}, deps.AuthFailLimit)
 	deps.Extra = extra
 	srv := &web.Server{Site: site, Assets: as, Dist: dist, BaseURL: cfg.BaseURL, Log: log,
 		Auth: signIn, Issuer: cfg.PortikoIssuer,

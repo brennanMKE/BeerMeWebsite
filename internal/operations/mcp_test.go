@@ -55,7 +55,10 @@ func TestMCP(t *testing.T) {
 	t.Logf("admin tools/list: read-only %d tools %d bytes; all %d tools %d bytes; events:write %d tools %d bytes",
 		len(ro), roSize, len(every), allSize, len(ev), evSize)
 	// tools/list is sent to the model on every connection: keep it small.
-	if size > 3000 || allSize > 11500 {
+	// The admin budget was 11500 bytes for 22 tools; social posting added
+	// seven (list, get, update, send, skip, status, pause: about 2.4 KB), so
+	// it is 13000. Connections and settings stay off MCP (session only).
+	if size > 3000 || allSize > 13000 {
 		t.Errorf("tools/list grew: public %d bytes, admin %d bytes", size, allSize)
 	}
 	for _, n := range ro {
@@ -72,6 +75,19 @@ func TestMCP(t *testing.T) {
 	}
 	if slices.Contains(ev, "list_venues_admin") || !slices.Contains(ev, "duplicate_event") {
 		t.Errorf("events:write tools = %v", ev)
+	}
+	for _, n := range []string{"list_social_posts", "get_social_post", "update_social_post", "send_social_post", "skip_social_post", "get_social_status", "set_social_paused"} {
+		if !slices.Contains(every, n) {
+			t.Errorf("all tools lack %s", n)
+		}
+	}
+	if !slices.Contains(ro, "list_social_posts") || slices.Contains(ro, "send_social_post") || slices.Contains(ev, "list_social_posts") {
+		t.Errorf("social scopes: read-only %v, events:write %v", ro, ev)
+	}
+	for _, n := range []string{"save_social_connection", "test_social_connection", "delete_social_connection", "update_social_settings"} {
+		if slices.Contains(every, n) {
+			t.Errorf("%s is an MCP tool; credentials and settings are session only", n)
+		}
 	}
 
 	// A call, and its audit trail via mcp.

@@ -194,7 +194,7 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 			func(ctx context.Context, in updateEventIn) (admin.EventView, error) {
 				return a.UpdateEvent(ctx, in.ID, in.EventInput)
 			}),
-		transition("publish_event", admin.Publish, "Publish a draft.", "puts it on the site, feeds and subscribed calendars"),
+		transition("publish_event", admin.Publish, "Publish a draft.", "puts it on the site, feeds and calendars, and queues its social posts"),
 		transition("unpublish_event", admin.Unpublish, "Take a published event back to a draft.", "removes it from the site, feeds and calendars"),
 		transition("cancel_event", admin.Cancel, "Cancel a published event; it stays listed as cancelled.", "marks it cancelled on the site, feeds and calendars"),
 		transition("reinstate_event", admin.Reinstate, "Reinstate a cancelled event.", "puts it back on as scheduled"),

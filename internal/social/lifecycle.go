@@ -351,7 +351,7 @@ func (s *Service) Post(ctx context.Context, id string) (PostView, error) {
 
 // PostPatch changes a post that has not gone.
 type PostPatch struct {
-	Body        *string    `json:"body,omitempty" jsonschema:"the text; Bluesky allows 300 graphemes, Mastodon 500 characters"`
+	Body        *string    `json:"body,omitempty" jsonschema:"Bluesky: 300 graphemes; Mastodon: 500 characters"`
 	ScheduledAt *time.Time `json:"scheduledAt,omitempty" jsonschema:"when to send; schedules a draft"`
 }
 

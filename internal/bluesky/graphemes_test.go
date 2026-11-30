@@ -15,7 +15,7 @@ func TestGraphemeCount(t *testing.T) {
 		{"ascii", "hello", 5},
 		{"precomposed", "café", 4},
 		{"combining", "café", 4},
-		{"zwj family", "\U0001F469‍\U0001F469‍\U0001F467", 1},
+		{"zwj family", "\U0001F469\u200d\U0001F469\u200d\U0001F467", 1},
 		{"flag", "\U0001F1FA\U0001F1F8", 1},
 		{"skin tone", "\U0001F44D\U0001F3FD", 1},
 		{"empty", "", 0},

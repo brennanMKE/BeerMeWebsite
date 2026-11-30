@@ -171,6 +171,8 @@ func Allowed(op Operation, p *auth.Principal) bool {
 // Refusal is why p may not call op.
 func Refusal(op Operation, p *auth.Principal) *apierr.Error {
 	switch {
+	case op.Access == SessionOnly && op.SessionNote != "":
+		return apierr.Forbidden("%s needs the browser session, not an API key. %s", op.Name, op.SessionNote)
 	case op.Access == SessionOnly:
 		return apierr.Forbidden("%s needs the browser session: API keys cannot manage API keys. Sign in at /admin/keys.", op.Name)
 	case op.Scope == apikeys.OrganizersAdmin && !p.Organizer.IsAdmin:

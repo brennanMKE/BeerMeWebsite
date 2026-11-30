@@ -23,7 +23,7 @@ func TestDetectFacets_ByteOffsets(t *testing.T) {
 			{12, 16, "#DIY", "", "DIY"},
 			{17, 37, "https://go.example/k", "https://go.example/k", ""},
 		}},
-		{"zwj family is 18 bytes", "\U0001F469‍\U0001F469‍\U0001F467 family #Workshop", []want{{26, 35, "#Workshop", "", "Workshop"}}},
+		{"zwj family is 18 bytes", "\U0001F469\u200d\U0001F469\u200d\U0001F467 family #Workshop", []want{{26, 35, "#Workshop", "", "Workshop"}}},
 		{"cjk", "東京 #電子工作 https://go.example/x", []want{
 			{7, 20, "#電子工作", "", "電子工作"},
 			{21, 41, "https://go.example/x", "https://go.example/x", ""},

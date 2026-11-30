@@ -20,6 +20,7 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
+	"github.com/brennanMKE/BeerMeWebsite/internal/social"
 )
 
 // Version is reported by the OpenAPI document and the MCP servers.
@@ -30,6 +31,7 @@ type Deps struct {
 	Site    *api.Site
 	Admin   *admin.Service
 	Keys    *apikeys.Store
+	Social  *social.Service // posts and connections; required
 	BaseURL string
 	Log     *slog.Logger
 }
@@ -42,6 +44,7 @@ func Build(d Deps, authFail *apiv1.Limiter) (*apiv1.Registry, []apiv1.Route) {
 	reg.Add(p.ops()...)
 	reg.Add(guideOp())
 	reg.Add(adminOps(d.Admin, d.Keys, d.BaseURL)...)
+	reg.Add(socialOps(d.Social)...)
 	return reg, []apiv1.Route{uploadRoute(reg, d, authFail)}
 }
 

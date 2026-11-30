@@ -14,9 +14,9 @@ import (
 // descriptions can stay one line.
 var guides = map[string]string{
 	"overview": `Beer Beer Beer Me runs monthly socials in cities called chapters; SF Beer is chapter "sf". Each event is one night at one bar (a venue).
-Public tools need no key: list_chapters, get_chapter, list_events, get_event, next_event, list_venues. Admin tools (on /admin/mcp, with an API key) manage events, venues, images, organizers and the audit log; the key's scopes decide which tools you see. Call whoami to see them.
+Public tools need no key: list_chapters, get_chapter, list_events, get_event, next_event, list_venues. Admin tools (on /admin/mcp, with an API key) manage events, venues, images, social posts, organizers and the audit log; the key's scopes decide which tools you see. Call whoami to see them.
 Lists return {"items":[…],"nextCursor":…}: pass nextCursor back as cursor until it is null. limit is 1-200 (default 20). Event lists give compact rows (id, title, status, date or startsAt, venue name) unless detail=true; get_* tools give everything.
-Topics: overview, publishing, duplicate, times, images, feeds, keys, errors.`,
+Topics: overview, publishing, duplicate, times, images, feeds, social, keys, errors.`,
 
 	"publishing": `An event starts as a draft. Drafts are private: never on the site, feeds, calendars, events.json or the public API, and their images are not served.
 publish_event puts it on /{slug}/, the iCal, RSS and Atom feeds, events.json and the embeddable fragment at once; subscribed calendars pick it up on their next poll (often hours). It is PUBLIC: confirm with the person first.
@@ -34,7 +34,11 @@ Uploading over MCP: call create_image_upload {slug, alt} and run the curl comman
 
 	"feeds": `Each chapter has, under https://www.beerbeerbeer.me/{slug}/: ical (subscribe with webcal://), rss, atom, events.json, and events (an HTML fragment for other sites to embed). get_chapter gives the exact URLs. Feeds list upcoming events soonest first, then past ones newest first. Each event also has its own .ics (get_event's ics) to add once to a calendar. Feeds are cached for five minutes.`,
 
-	"keys": `Admin tools need an API key (bm_…), made by an organizer at /admin/keys and shown once. Scopes: events:read, events:write, venues:read, venues:write, images:read, images:write, audit:read, organizers:admin (admins only). A write scope includes its read. Presets: read-only (every :read) and all. A key expires (90 days by default), can be revoked at once, and stops working if its organizer is removed. The tool list is filtered by the key's scopes. Keys cannot make or revoke keys: that needs the browser session. The audit log records the key's name with each change.`,
+	"keys": `Admin tools need an API key (bm_…), made by an organizer at /admin/keys and shown once. Scopes: events:read, events:write, venues:read, venues:write, images:read, images:write, social:read, social:write, audit:read, organizers:admin (admins only). A write scope includes its read. Presets: read-only (every :read) and all. A key expires (90 days by default), can be revoked at once, and stops working if its organizer is removed. The tool list is filtered by the key's scopes. Keys cannot make or revoke keys: that needs the browser session. The audit log records the key's name with each change.`,
+
+	"social": `Each chapter can post to one Bluesky and one Mastodon account; an admin connects them in the browser (/admin/settings). Keys never see credentials: get_social_status shows which accounts are connected, the templates, and whether posting is paused or a dry run.
+publish_event writes, per connected network, an announce post sent after a short grace period (default 2 minutes: unpublishing in that time drops it) and a reminder at 10:00 local on the day. cancel_event after the announcement went writes a cancelled post; before it, it just drops what is pending. unpublish_event drops pending posts. Editing a published event rewrites unsent posts nobody edited; a sent or hand-edited post is marked stale and never reposted.
+list_social_posts {id: event id} shows each post's state (draft, scheduled, sending, sent, failed, cancelled), time, text and, once sent, its URL. update_social_post changes an unsent post's body (Bluesky 300 graphemes, Mastodon 500 characters, links count 23) or scheduledAt. send_social_post sends it now and is PUBLIC: confirm with the person first. skip_social_post drops it. A post is never sent twice. set_social_paused {paused: true} stops all sending at once; resuming needs an admin.`,
 
 	"errors": `A failed call returns {"error":{"code","message","fields"}}. The message says how to fix the call; fields names each argument at fault.
 validation: fix the named fields (unknown fields are refused and the message lists the ones the tool takes). not_found: the id or slug is wrong; the message names the list tool that gives ids. conflict: the event's status refuses the action (e.g. publishing a published event); read the message and check the status with get_event_admin. forbidden: the key lacks a scope (make another key) or the tool needs an admin. unauthorized: the key is unknown, revoked or expired. rate_limited: wait and retry. too_large: an image over 15 MB.`,
@@ -50,7 +54,7 @@ var topics = func() []string {
 }()
 
 type guideIn struct {
-	Topic string `json:"topic,omitempty" query:"topic" jsonschema:"overview (default), publishing, duplicate, times, images, feeds, keys or errors"`
+	Topic string `json:"topic,omitempty" query:"topic" jsonschema:"overview (default), publishing, duplicate, times, images, feeds, social, keys or errors"`
 }
 
 type guideOut struct {
@@ -61,7 +65,7 @@ type guideOut struct {
 
 func guideOp() apiv1.Operation {
 	return apiv1.Define(apiv1.Operation{Name: "guide", Method: http.MethodGet, Path: "/api/v1/guide",
-		Summary: "Read the docs on one topic before acting: publishing and feeds, the duplicate rule, time zones, images, keys, errors.",
+		Summary: "Read the docs on one topic before acting: publishing and feeds, the duplicate rule, time zones, images, social posts, keys, errors.",
 		Access:  apiv1.Public, AdminMCP: true},
 		func(_ context.Context, in guideIn) (guideOut, error) {
 			t := strings.ToLower(strings.TrimSpace(in.Topic))

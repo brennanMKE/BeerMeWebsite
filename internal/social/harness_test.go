@@ -18,7 +18,6 @@ import (
 
 	"github.com/Kolonnade/Poikile/bucket"
 	"github.com/Kolonnade/Poikile/store/memory"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/admin"
@@ -188,11 +187,6 @@ func (h *harness) photo(eventID string) {
 	}
 }
 
-// due makes every scheduled post due now.
-func (h *harness) due() {
-	h.exec(`UPDATE social_posts SET scheduled_at = $1, next_attempt_at = $1 WHERE state = 'scheduled'`, h.now().Add(-time.Second))
-}
-
 func (h *harness) state(id string) (state string, attempts int, lastError string) {
 	h.t.Helper()
 	if err := h.pool.QueryRow(context.Background(), `SELECT state, attempts, last_error FROM social_posts WHERE id = $1`, id).
@@ -201,8 +195,6 @@ func (h *harness) state(id string) (state string, attempts int, lastError string
 	}
 	return
 }
-
-var _ = pgx.ErrNoRows
 
 // ---- fake networks
 
@@ -218,7 +210,6 @@ type fake struct {
 	// fail, when set, answers a path with a status before the normal handler.
 	fail    map[string][]int
 	records map[string]bool
-	handle  func(w http.ResponseWriter, r *http.Request, body []byte)
 }
 
 func (f *fake) count(path string) int {
