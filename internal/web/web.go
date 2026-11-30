@@ -16,12 +16,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brennanMKE/BeerMeWebsite/internal/admin"
+	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
 	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/feeds"
+	"github.com/brennanMKE/BeerMeWebsite/internal/mcpserver"
 )
 
 // Server is the public site.
@@ -33,6 +34,10 @@ type Server struct {
 	Log     *slog.Logger
 	Auth    *auth.Auth // organizer sign-in; nil disables /admin and /auth
 	Issuer  string     // the sign-in provider's origin, allowed as a form target
+
+	// API serves /api/v1/ (apiv1.NewRouter); PublicMCP /mcp and AdminMCP
+	// /admin/mcp (internal/mcpserver). nil leaves a route out.
+	API, PublicMCP, AdminMCP http.Handler
 }
 
 // Handler builds the routes, wrapped in the host router and headers.
@@ -53,8 +58,15 @@ func (s *Server) Handler() http.Handler {
 		// The editor's own pages: /admin/events, /admin/events/new, /admin/events/{id}.
 		mux.Handle("GET /admin/{page}", s.Auth.Require(http.HandlerFunc(s.admin)))
 		mux.Handle("GET /admin/events/{id}", s.Auth.Require(http.HandlerFunc(s.admin)))
-		(&admin.API{Pool: s.Site.Store.Pool, Store: s.Site.Store, BaseURL: s.BaseURL, Log: s.Log,
-			Guard: s.Auth.RequireOrganizerAPI}).Routes(mux)
+	}
+	if s.API != nil {
+		apiv1.Mount(mux, s.API)
+	}
+	if s.PublicMCP != nil {
+		mcpserver.Mount(mux, mcpserver.PublicPath, s.PublicMCP)
+	}
+	if s.AdminMCP != nil {
+		mcpserver.Mount(mux, mcpserver.AdminPath, s.AdminMCP)
 	}
 	mux.Handle("GET /media/{id}", s.Assets.Handler())
 	mux.HandleFunc("GET /assets/{file}", s.static)

@@ -27,13 +27,18 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"github.com/brennanMKE/BeerMeWebsite/internal/admin"
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
+	"github.com/brennanMKE/BeerMeWebsite/internal/apikeys"
+	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
 	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/config"
 	"github.com/brennanMKE/BeerMeWebsite/internal/db"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/mcpserver"
+	"github.com/brennanMKE/BeerMeWebsite/internal/operations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/web"
 	webdist "github.com/brennanMKE/BeerMeWebsite/web"
 )
@@ -107,8 +112,22 @@ func run(log *slog.Logger, args []string) error {
 	site := &api.Site{Store: store, BaseURL: cfg.BaseURL, Now: time.Now}
 	signIn := auth.New(cfg, pool, log)
 	signIn.Start(ctx)
+	keys := &apikeys.Store{Pool: pool}
+	// One budget per IP across the public REST API and /mcp, and one per key
+	// across /api/v1/admin/ and /admin/mcp.
+	deps := &apiv1.Deps{BaseURL: cfg.BaseURL, Keys: keys,
+		PublicLimit: apiv1.NewLimiter(apiv1.PublicPerMinute), AdminLimit: apiv1.NewLimiter(apiv1.AdminPerMinute),
+		AuthFailLimit: apiv1.NewLimiter(apiv1.AuthFailPerMinute)}
+	if cfg.SignInEnabled() {
+		deps.Sessions = signIn
+	}
+	reg, extra := operations.Build(operations.Deps{Site: site, Keys: keys, BaseURL: cfg.BaseURL, Log: log,
+		Admin: &admin.Service{Pool: pool, Store: store, Assets: as, BaseURL: cfg.BaseURL}}, deps.AuthFailLimit)
+	deps.Extra = extra
 	srv := &web.Server{Site: site, Assets: as, Dist: dist, BaseURL: cfg.BaseURL, Log: log,
-		Auth: signIn, Issuer: cfg.PortikoIssuer}
+		Auth: signIn, Issuer: cfg.PortikoIssuer,
+		API: apiv1.NewRouter(reg, deps), PublicMCP: mcpserver.Public(reg, deps.PublicLimit, log),
+		AdminMCP: mcpserver.Admin(reg, deps, log)}
 	hs := &http.Server{Addr: cfg.ListenAddr, Handler: srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {

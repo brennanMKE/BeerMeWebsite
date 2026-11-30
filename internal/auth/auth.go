@@ -163,20 +163,24 @@ func unavailable(w http.ResponseWriter, enabled bool) {
 
 // sameOrigin refuses a state-changing request another site's page sent.
 func (a *Auth) sameOrigin(next http.Handler) http.Handler {
-	want := origin(a.cfg.BaseURL)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		o := r.Header.Get("Origin")
-		if o == "" {
-			if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
-			}
-		} else if o != want {
+		if !a.SameOrigin(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// SameOrigin reports whether a state-changing request came from this
+// site's own pages: its Origin is the site's, or, with no Origin, the
+// browser does not say it came from elsewhere.
+func (a *Auth) SameOrigin(r *http.Request) bool {
+	if o := r.Header.Get("Origin"); o != "" {
+		return o == origin(a.cfg.BaseURL)
+	}
+	site := r.Header.Get("Sec-Fetch-Site")
+	return site == "" || site == "same-origin"
 }
 
 func origin(raw string) string {
@@ -300,58 +304,67 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-type organizerKey struct{}
+type principalKey struct{}
 
-// WithOrganizer attaches an organizer to a context.
+// Principal is who is calling an organizer operation: the organizer, and
+// the API key they called with, if any.
+type Principal struct {
+	Organizer *Organizer
+	KeyID     string     // "" for a browser session
+	KeyName   string     // the key's name, recorded in the audit log
+	Scopes    []string   // what this caller may do; a session holds every scope its organizer may
+	ExpiresAt *time.Time // the key's expiry; nil for a session
+	Via       string     // "session", "api_key", "mcp" or "upload": the route the call came in by
+}
+
+// WithPrincipal attaches a caller to a context.
+func WithPrincipal(ctx context.Context, p *Principal) context.Context {
+	return context.WithValue(ctx, principalKey{}, p)
+}
+
+// PrincipalFrom returns the caller WithPrincipal attached.
+func PrincipalFrom(ctx context.Context) (*Principal, bool) {
+	p, ok := ctx.Value(principalKey{}).(*Principal)
+	return p, ok && p != nil && p.Organizer != nil
+}
+
+// WithOrganizer attaches an organizer signed in with a browser session.
 func WithOrganizer(ctx context.Context, o *Organizer) context.Context {
-	return context.WithValue(ctx, organizerKey{}, o)
+	return WithPrincipal(ctx, &Principal{Organizer: o, Via: "session"})
 }
 
-// OrganizerFrom returns the organizer RequireOrganizerAPI attached.
+// OrganizerFrom returns the organizer behind the context's caller.
 func OrganizerFrom(ctx context.Context) (*Organizer, bool) {
-	o, ok := ctx.Value(organizerKey{}).(*Organizer)
-	return o, ok && o != nil
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return nil, false
+	}
+	return p.Organizer, true
 }
 
-// RequireOrganizerAPI runs next for a signed-in, active organizer, with the
-// organizer in the context. Anyone else gets JSON: 401 when not signed in,
-// 403 when not an organizer, 503 while the provider is unreachable. A
-// state-changing request must come from this site's own pages.
-func (a *Auth) RequireOrganizerAPI(next http.Handler) http.Handler {
-	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s, ok := rp.SessionFrom(r.Context())
-		if !ok {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
-			return
+// SessionOrganizer is the active organizer signed in on r's browser
+// session; run it under Optional. Otherwise it gives the status to answer
+// (401 not signed in, 403 not an organizer, 503 provider unreachable, 404
+// sign-in off) and a message to show.
+func (a *Auth) SessionOrganizer(r *http.Request) (*Organizer, int, string) {
+	if a.state.Load() == nil {
+		if !a.Enabled() {
+			return nil, http.StatusNotFound, "sign-in is not set up on this server; use an API key"
 		}
-		o, err := a.OrganizerBySubject(r.Context(), s.Subject)
-		if errors.Is(err, pgx.ErrNoRows) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "not an organizer"})
-			return
-		}
-		if err != nil {
-			a.log.Error("organizer lookup", "err", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-			return
-		}
-		next.ServeHTTP(w, r.WithContext(WithOrganizer(r.Context(), o)))
-	})
-	guarded := http.Handler(inner)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		st := a.state.Load()
-		if st == nil {
-			if !a.Enabled() {
-				writeJSON(w, http.StatusNotFound, map[string]string{"error": "sign-in is not set up"})
-				return
-			}
-			w.Header().Set("Retry-After", "60")
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "sign-in unavailable"})
-			return
-		}
-		h := st.client.RequireUserAPI(guarded)
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			h = a.sameOrigin(h)
-		}
-		h.ServeHTTP(w, r)
-	})
+		return nil, http.StatusServiceUnavailable, "sign-in is unavailable right now; try again in a minute"
+	}
+	s, ok := rp.SessionFrom(r.Context())
+	if !ok {
+		return nil, http.StatusUnauthorized, "not signed in: send an API key (Authorization: Bearer bm_…) or sign in at /admin"
+	}
+	o, err := a.OrganizerBySubject(r.Context(), s.Subject)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, http.StatusForbidden, "this account is not an organizer"
+	}
+	if err != nil {
+		a.log.Error("organizer lookup", "err", err)
+		return nil, http.StatusInternalServerError, "internal error"
+	}
+	return o, 0, ""
 }
+

@@ -89,6 +89,20 @@ type ChapterPage struct {
 	Listing chapters.Listing  `json:"-"`
 	Events  []*chapters.Event `json:"-"`
 	Updated time.Time         `json:"-"`
+
+	site *Site
+	imgs map[string]*chapters.Asset
+}
+
+// Event is the public view of any of the page's events, past the
+// listing's limit too, or nil when id is not one of them.
+func (p *ChapterPage) Event(id string) *Event {
+	for _, e := range p.Events {
+		if e.ID == id {
+			return p.site.event(feeds.Input{BaseURL: p.site.BaseURL, Chapter: p.Model, Listing: p.Listing}, e, p.imgs)
+		}
+	}
+	return nil
 }
 
 // Tile is one chapter on the home page.
@@ -123,7 +137,7 @@ func (s *Site) Page(ctx context.Context, slug string) (*ChapterPage, error) {
 	}
 	in := feeds.Input{BaseURL: s.BaseURL, Chapter: c, Listing: listing}
 	p := &ChapterPage{Chapter: s.chapter(c, imgs), Upcoming: []*Event{}, Past: []*Event{},
-		Model: c, Listing: listing, Events: events, Updated: chapters.LastUpdated(c, events)}
+		Model: c, Listing: listing, Events: events, Updated: chapters.LastUpdated(c, events), site: s, imgs: imgs}
 	views := map[string]*Event{}
 	for _, e := range listing.All() {
 		views[e.ID] = s.event(in, e, imgs)

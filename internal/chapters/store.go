@@ -56,9 +56,24 @@ func (s *Store) ChapterBySlug(ctx context.Context, slug string) (*Chapter, error
 	return scanChapter(s.Pool.QueryRow(ctx, `SELECT `+chapterCols+` FROM chapters WHERE slug = $1`, slug))
 }
 
-// PublicEvents lists a chapter's events that the public may see: published
+// isPublic is the one rule for which events the public may see: published
 // ones, and cancelled ones that had been published (so calendars learn of
 // the cancellation). Drafts never appear.
+const isPublic = `(e.status = 'published' OR (e.status = 'cancelled' AND e.published_at IS NOT NULL))`
+
+// PublicEventChapter is the slug of the chapter a public event belongs to,
+// or ErrNotFound for a draft or an unknown id.
+func (s *Store) PublicEventChapter(ctx context.Context, id string) (string, error) {
+	var slug string
+	err := s.Pool.QueryRow(ctx, `SELECT c.slug FROM events e JOIN chapters c ON c.id = e.chapter_id
+		WHERE e.id::text = $1 AND `+isPublic, id).Scan(&slug)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return slug, err
+}
+
+// PublicEvents lists a chapter's events that the public may see (isPublic).
 func (s *Store) PublicEvents(ctx context.Context, chapterID string) ([]*Event, error) {
 	rows, err := s.Pool.Query(ctx, `
 		SELECT e.id, e.chapter_id, e.title, e.starts_at, e.ends_at, e.status,
@@ -66,8 +81,7 @@ func (s *Store) PublicEvents(ctx context.Context, chapterID string) ([]*Event, e
 		       e.cancelled_at, e.created_at, e.updated_at,
 		       v.id, v.name, v.address, v.yelp_url, v.map_url, v.photo_asset
 		FROM events e LEFT JOIN venues v ON v.id = e.venue_id
-		WHERE e.chapter_id = $1
-		  AND (e.status = 'published' OR (e.status = 'cancelled' AND e.published_at IS NOT NULL))
+		WHERE e.chapter_id = $1 AND `+isPublic+`
 		ORDER BY e.starts_at`, chapterID)
 	if err != nil {
 		return nil, err
