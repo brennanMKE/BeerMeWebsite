@@ -22,6 +22,21 @@ Sign-in sessions live in the `rp_sessions` table, sealed with a key derived from
 
 Later milestones add the social, ShortLinks and Luma variables listed in PRD §8.
 
+## API and MCP
+
+The REST API at `/api/v1` ([api.md](api.md)) and the MCP servers at `/mcp` and
+`/admin/mcp` ([mcp.md](mcp.md)) need no configuration: they run in every
+`beerme` and use `BASE_URL` for the URLs they return. API keys are made by
+organizers at `/admin/keys` and stored, hashed, in the `api_keys` table; there
+is no key in the environment. With sign-in off (`PORTIKO_ISSUER` unset),
+`/api/v1/admin/` still accepts API keys, but no one can make one in the
+browser.
+
+Rate limits are in memory, per process: 120 requests a minute per IP for the
+public API and `/mcp`, 300 a minute per key for the admin API and
+`/admin/mcp`, and 10 failed key checks a minute per IP. Behind Apache on
+loopback the client IP is the last `X-Forwarded-For` entry.
+
 ## Commands
 
 ```sh

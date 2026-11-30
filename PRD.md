@@ -110,6 +110,16 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Social posts**: see and edit the drafts for each event before they go out (§5.4).
 - **Audit log**: who changed what, when.
 - **Short links** and **Luma** status per event (§5.6, §5.7).
+- **API keys** (`/admin/keys`): each organizer's own keys for agents and scripts, with scopes, an expiry and revocation (§5.8).
+
+### 5.8 API and MCP
+
+**Added 2026-11-29.** Modeled on OpenCircuitSF's `internal/api`, `internal/publicapi`, `internal/mcpserver` and `internal/publicmcp`. Details: `docs/api.md`, `docs/mcp.md`.
+
+- **One operation registry** (`internal/apiv1`, operations in `internal/operations`) drives the REST API at `/api/v1`, its OpenAPI 3.1 document at `/api/v1/openapi.json`, and two MCP servers. REST and MCP share validation, code and one error envelope. The admin SPA calls the same operations with its browser session.
+- **Public, read-only** (`/api/v1/…`, MCP at `/mcp`): chapters, events, the next event, venues, feed links, a `guide`. No key, CORS `*`, per-IP rate limit, cacheable. Never drafts or organizer data.
+- **Admin** (`/api/v1/admin/…`, MCP at `/admin/mcp`): every admin feature (events, venues, images, organizers, audit log). An API key (`bm_…`, SHA-256 at rest, scopes, 90-day default expiry, revocable, tied to an organizer) or the browser session with the same-origin check. Keys are managed only from the session. The MCP tool list follows the key's scopes.
+- **Images over MCP**: a single-use upload ticket and a `curl` command; the server never fetches a URL.
 
 ### 5.3 Authentication (Portiko at accounts.beerbeerbeer.me)
 
@@ -181,7 +191,9 @@ Luma is where people RSVP and discover the event. Two levels, the first in v1:
 Browser ── Apache (TLS, www.beerbeerbeer.me, sf.beerbeerbeer.me) ── beerme (Go, :8141)
                                                                     ├─ /           SPA (embedded web/dist)
                                                                     ├─ /sf/…        feeds, fragment, json
-                                                                    ├─ /api/…       JSON API for the SPA
+                                                                    ├─ /api/v1/…    REST API + OpenAPI (public; /admin/ with a key or session)
+                                                                    ├─ /mcp, /admin/mcp  MCP servers (public; API key)
+                                                                    ├─ /api/…       JSON for the SPA
                                                                     ├─ /auth/…      relying-party callbacks (provider: accounts.beerbeerbeer.me)
                                                                     ├─ /media/…     Poikile serve
                                                                     └─ workers      outbox sender, session sweep
@@ -261,7 +273,7 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 
 ## 8. Configuration (environment)
 
-`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials), `PORT` (from the host's port registry; `LISTEN_ADDR` overrides), `PORTIKO_ISSUER`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`, `ADMIN_EMAIL`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN`, `SOCIAL_PAUSED`, `SHORTLINKS_URL`, `SHORTLINKS_TOKEN`, `LUMA_API_KEY` (later). Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file. Production secrets live in the Homelab vault as `beer_me.prod.photon.beerme.<key>` and are rendered into `/etc/beerme/config.env`.
+`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials), `PORT` (from the host's port registry; `LISTEN_ADDR` overrides), `PORTIKO_ISSUER`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`, `ADMIN_EMAIL`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN`, `SOCIAL_PAUSED`, `SHORTLINKS_URL`, `SHORTLINKS_TOKEN`, `LUMA_API_KEY` (later). The API and MCP servers need no variables: API keys are made at `/admin/keys` and stored hashed in the database. Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file. Production secrets live in the Homelab vault as `beer_me.prod.photon.beerme.<key>` and are rendered into `/etc/beerme/config.env`.
 
 ## 9. Quality bar
 
