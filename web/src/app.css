@@ -1,0 +1,40 @@
+/* The look of the original beerbeerbeer.me pages. */
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  padding: 0;
+  background-color: #f8f8f8;
+  color: #222;
+  text-align: center;
+}
+
+a {
+  color: #007bff;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+.status,
+.noscript {
+  max-width: 600px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+/* The fragment's lists, as on the old page (also used without JavaScript). */
+.events {
+  list-style-type: none;
+  padding: 0;
+  text-align: left;
+  max-width: 310px;
+  margin: 0 auto;
+}
+.events li {
+  padding: 10px 0;
+  border-bottom: 1px solid #ddd;
+}
+.events li:last-child {
+  border-bottom: none;
+}

@@ -1,0 +1,134 @@
+/* Shared pieces of the organizers' area, in the public site's look: Arial,
+   white rounded cards, #007bff links. Loaded with the admin chunk only. */
+.admin .button {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid #007bff;
+  border-radius: 6px;
+  background: white;
+  color: #007bff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.admin .button:hover {
+  text-decoration: none;
+  background: #eef5ff;
+}
+.admin .button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.admin .button.primary {
+  background: #007bff;
+  color: white;
+}
+.admin .button.primary:hover:not(:disabled) {
+  background: #0066d6;
+}
+.admin .button.go {
+  border-color: #1d6b34;
+  color: #1d6b34;
+}
+.admin .button.go:hover:not(:disabled) {
+  background: #eef8f1;
+}
+.admin .button.danger {
+  border-color: #9b1c1c;
+  color: #9b1c1c;
+}
+.admin .button.danger:hover:not(:disabled) {
+  background: #fdf1f1;
+}
+.admin .button.danger.solid {
+  background: #9b1c1c;
+  color: white;
+}
+.admin .button.small {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+/* One visible focus ring everywhere, for keyboard use. */
+.admin :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #0056b3;
+  outline-offset: 2px;
+}
+
+.admin .badge {
+  display: inline-block;
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eee;
+  color: #555;
+  font-size: 12px;
+  font-weight: normal;
+  text-transform: capitalize;
+}
+.admin .badge.published {
+  background: #e3f6e8;
+  color: #1d6b34;
+}
+.admin .badge.cancelled {
+  background: #fde8e8;
+  color: #9b1c1c;
+}
+.admin .badge.draft {
+  background: #fff3d6;
+  color: #8a5a00;
+}
+
+.admin .muted {
+  color: #666;
+  font-size: 14px;
+}
+.admin .error {
+  color: #9b1c1c;
+}
+.admin .warn {
+  color: #8a5a00;
+}
+.admin .crumb {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+/* A labelled input with its hint or error underneath. */
+.admin .field {
+  margin: 12px 0;
+}
+.admin .field > label,
+.admin .field > .label {
+  display: block;
+  font-weight: bold;
+  font-size: 14px;
+}
+.admin .field :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.admin .field [aria-invalid='true'] {
+  border-color: #9b1c1c;
+  box-shadow: 0 0 0 1px #9b1c1c;
+}
+.admin .field .msg {
+  margin: 4px 0 0;
+  color: #666;
+  font-size: 13px;
+}
+.admin .field .msg.error {
+  color: #9b1c1c;
+}
+.admin .field .msg:empty {
+  display: none;
+}

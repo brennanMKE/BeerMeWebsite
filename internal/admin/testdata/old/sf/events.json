@@ -1,0 +1,151 @@
+{
+    "domainName": "beerbeerbeer.me",
+    "location": "San Francisco",
+    "eventName": "SF Beer",
+    "description": "Monthly SF Beer event",
+    "events": [
+        {
+            "title": "Trick Dog",
+            "date": "2025-01-14",
+            "startTime": "19:00",
+            "endTime": "22:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Trick Dog",
+            "address": "3010 20th, St San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/trick-dog-san-francisco"
+        },
+        {
+            "title": "Little Skillet",
+            "date": "2025-02-18",
+            "startTime": "19:00",
+            "endTime": "22:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Little Skillet",
+            "address": "360 Ritch St, San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/little-skillet-san-francisco-2"
+        },
+        {
+            "title": "Mission Bowling Club",
+            "date": "2025-03-11",
+            "startTime": "19:00",
+            "endTime": "22:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Mission Bowling Club",
+            "address": "3176 17th St, San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/mission-bowling-club-san-francisco"
+        },
+        {
+            "title": "Cityscape",
+            "date": "2025-04-15",
+            "startTime": "19:00",
+            "endTime": "22:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Cityscape",
+            "address": "333 O'Farrell St, San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/cityscape-san-francisco-2"
+        },
+        {
+            "title": "Spark Social SF",
+            "date": "2025-05-21",
+            "startTime": "18:30",
+            "endTime": "21:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Spark Social SF",
+            "address": "601 Mission Bay Blvd N San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/spark-social-sf-san-francisco"
+        },
+        {
+            "title": "Standard Deviant",
+            "date": "2025-07-16",
+            "startTime": "19:00",
+            "endTime": "21:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Standard Deviant",
+            "address": "1070 Maryland St, San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/standard-deviant-brewing-san-francisco-2"
+        },
+        {
+            "title": "Zeitgeist",
+            "date": "2025-08-20",
+            "startTime": "19:00",
+            "endTime": "21:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Zeitgeist",
+            "address": "199 Valencia St San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/zeitgeist-san-francisco"
+        },
+        {
+            "title": "Fieldwork",
+            "date": "2026-01-13",
+            "startTime": "18:00",
+            "endTime": "20:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Fieldwork",
+            "address": "1 China Basin Park San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/fieldwork-brewing-company-san-francisco"
+        },
+        {
+            "title": "Bare Bottle",
+            "date": "2026-02-17",
+            "startTime": "18:00",
+            "endTime": "20:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Bare Bottle",
+            "address": "1525 Cortland Ave San Francisco, CA",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/barebottle-brewing-company-san-francisco"
+        },
+        {
+            "title": "Biergarten",
+            "date": "2026-05-19",
+            "startTime": "18:00",
+            "endTime": "20:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Biergarten",
+            "address": "424 Octavia St San Francisco, CA 94102",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/biergarten-san-francisco"
+        },
+        {
+            "title": "Mars Bar",
+            "date": "2026-06-23",
+            "startTime": "18:00",
+            "endTime": "20:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Mars Bar",
+            "address": "798 Brannan St San Francisco, CA 94103",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/mars-bar-and-restaurant-san-francisco"
+        },
+        {
+            "title": "Fieldwork",
+            "date": "2026-10-06",
+            "startTime": "18:00",
+            "endTime": "20:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Fieldwork",
+            "address": "300 Toni Stone Xing Ste B San Francisco, CA 94158",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/fieldwork-san-francisco-10"
+        },
+        {
+            "title": "Crafty Fox",
+            "date": "2026-11-10",
+            "startTime": "18:00",
+            "endTime": "20:00",
+            "timezone": "America/Los_Angeles",
+            "location": "Crafty Fox",
+            "address": "1700 Mission St San Francisco, CA 94103",
+            "url": "https://www.beerbeerbeer.me/sf",
+            "yelp": "https://www.yelp.com/biz/the-crafty-fox-ale-house-san-francisco"
+        }
+    ]
+}

@@ -1,0 +1,75 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//beerbeerbeer.me//SF Beer//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:SF Beer
+X-WR-TIMEZONE:America/Los_Angeles
+X-WR-CALDESC:A monthly social for Swift developers.
+REFRESH-INTERVAL;VALUE=DURATION:PT6H
+X-PUBLISHED-TTL:PT6H
+BEGIN:VEVENT
+UID:33333333-3333-4333-8333-333333333333@beerbeerbeer.me
+DTSTAMP:20261120T170000Z
+LAST-MODIFIED:20261120T170000Z
+SEQUENCE:2
+STATUS:CONFIRMED
+SUMMARY:SF Beer at Café Ünïcode
+DTSTART:20261209T020000Z
+DTEND:20261209T040000Z
+LOCATION:Café Ünïcode\; with\, escapes\, 1 Long Street Name That Goes On
+  And On\, San Francisco\, CA 94110
+DESCRIPTION:SF Beer\, Tuesday\, December 8\, 2026 at 6:00 PM.\nMap: https:/
+ /maps.apple.com/?q=Caf%C3%A9+%C3%9Cn%C3%AFcode%3B+with%2C+escapes%2C+1+Lon
+ g+Street+Name+That+Goes+On+And+On%2C+San+Francisco%2C+CA+94110\nRSVP: http
+ s://luma.com/abc123
+URL:https://www.beerbeerbeer.me/sf/#event-33333333-3333-4333-8333-333333333
+ 333
+END:VEVENT
+BEGIN:VEVENT
+UID:44444444-4444-4444-8444-444444444444@beerbeerbeer.me
+DTSTAMP:20261120T170000Z
+LAST-MODIFIED:20261120T170000Z
+SEQUENCE:1
+STATUS:CANCELLED
+SUMMARY:Cancelled: SF Beer at Fieldwork
+DTSTART:20270113T020000Z
+DTEND:20270113T040000Z
+LOCATION:Fieldwork
+DESCRIPTION:SF Beer\, Tuesday\, January 12\, 2027 at 6:00 PM.
+URL:https://www.beerbeerbeer.me/sf/#event-44444444-4444-4444-8444-444444444
+ 444
+END:VEVENT
+BEGIN:VEVENT
+UID:22222222-2222-4222-8222-222222222222@beerbeerbeer.me
+DTSTAMP:20261120T170000Z
+LAST-MODIFIED:20261120T170000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:SF Beer at Crafty Fox
+DTSTART:20261111T020000Z
+DTEND:20261111T040000Z
+LOCATION:Crafty Fox\, 1700 Mission St San Francisco\, CA 94103
+DESCRIPTION:SF Beer\, Tuesday\, November 10\, 2026 at 6:00 PM.\nYelp: https
+ ://www.yelp.com/biz/the-crafty-fox-ale-house-san-francisco\nMap: https://m
+ aps.apple.com/?q=Crafty+Fox%2C+1700+Mission+St+San+Francisco%2C+CA+94103
+URL:https://www.beerbeerbeer.me/sf/#event-22222222-2222-4222-8222-222222222
+ 222
+END:VEVENT
+BEGIN:VEVENT
+UID:11111111-1111-4111-8111-111111111111@beerbeerbeer.me
+DTSTAMP:20261120T170000Z
+LAST-MODIFIED:20261120T170000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:SF Beer at Spark Social SF
+DTSTART:20250522T013000Z
+DTEND:20250522T040000Z
+LOCATION:Spark Social SF\, 601 Mission Bay Blvd N San Francisco\, CA
+DESCRIPTION:SF Beer\, Wednesday\, May 21\, 2025 at 6:30 PM.\nYelp: https://
+ www.yelp.com/biz/spark-social-sf-san-francisco\nMap: https://maps.apple.co
+ m/?q=Spark+Social+SF%2C+601+Mission+Bay+Blvd+N+San+Francisco%2C+CA
+URL:https://www.beerbeerbeer.me/sf/#event-11111111-1111-4111-8111-111111111
+ 111
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,10 @@
+<h2>Upcoming Events</h2>
+<ul class="events">
+<li><a href='https://maps.apple.com/?q=Caf%C3%A9+%C3%9Cn%C3%AFcode%3B+with%2C+escapes%2C+1+Long+Street+Name+That+Goes+On+And+On%2C+San+Francisco%2C+CA+94110' target='_blank'>Café Ünïcode</a>, Tuesday, 12/8, 6PM</li>
+<li><s>Fieldwork</s>, Tuesday, 1/12, 6PM (cancelled)</li>
+</ul>
+<h2>Past Events</h2>
+<ul class="events">
+<li><a href='https://www.yelp.com/biz/the-crafty-fox-ale-house-san-francisco' target='_blank'>Crafty Fox</a>, Tuesday, 11/10, 6PM</li>
+<li><a href='https://www.yelp.com/biz/spark-social-sf-san-francisco' target='_blank'>Spark Social SF</a>, Wednesday, 5/21, 6:30PM</li>
+</ul>

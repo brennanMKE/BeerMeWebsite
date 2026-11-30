@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>SF Beer - San Francisco</title>
+  <subtitle>A monthly social for Swift developers.</subtitle>
+  <id>tag:beerbeerbeer.me,2025:sf</id>
+  <link rel="alternate" type="text/html" href="https://www.beerbeerbeer.me/sf/"></link>
+  <link rel="self" type="application/atom+xml" href="https://www.beerbeerbeer.me/sf/atom"></link>
+  <updated>2026-11-20T17:00:00Z</updated>
+  <author>
+    <name>SF Beer</name>
+    <uri>https://www.beerbeerbeer.me/sf/</uri>
+  </author>
+  <entry>
+    <title>Café Ünïcode</title>
+    <id>tag:beerbeerbeer.me,2025:sf/event/33333333-3333-4333-8333-333333333333</id>
+    <link rel="alternate" type="text/html" href="https://www.beerbeerbeer.me/sf/#event-33333333-3333-4333-8333-333333333333"></link>
+    <published>2026-11-25T18:00:00Z</published>
+    <updated>2026-11-20T17:00:00Z</updated>
+    <summary>Café Ünïcode; with, escapes, Tuesday, December 8, 2026 at 6:00 PM. 1 Long Street Name That Goes On And On, San Francisco, CA 94110.</summary>
+  </entry>
+  <entry>
+    <title>Cancelled: Fieldwork</title>
+    <id>tag:beerbeerbeer.me,2025:sf/event/44444444-4444-4444-8444-444444444444</id>
+    <link rel="alternate" type="text/html" href="https://www.beerbeerbeer.me/sf/#event-44444444-4444-4444-8444-444444444444"></link>
+    <published>2026-11-26T18:00:00Z</published>
+    <updated>2026-11-20T17:00:00Z</updated>
+    <summary>Cancelled: Fieldwork, Tuesday, January 12, 2027 at 6:00 PM.</summary>
+  </entry>
+  <entry>
+    <title>Crafty Fox</title>
+    <id>tag:beerbeerbeer.me,2025:sf/event/22222222-2222-4222-8222-222222222222</id>
+    <link rel="alternate" type="text/html" href="https://www.beerbeerbeer.me/sf/#event-22222222-2222-4222-8222-222222222222"></link>
+    <published>2026-11-10T08:00:00Z</published>
+    <updated>2026-11-20T17:00:00Z</updated>
+    <summary>Crafty Fox, Tuesday, November 10, 2026 at 6:00 PM. 1700 Mission St San Francisco, CA 94103. Yelp: https://www.yelp.com/biz/the-crafty-fox-ale-house-san-francisco</summary>
+  </entry>
+  <entry>
+    <title>Spark Social SF</title>
+    <id>tag:beerbeerbeer.me,2025:sf/event/11111111-1111-4111-8111-111111111111</id>
+    <link rel="alternate" type="text/html" href="https://www.beerbeerbeer.me/sf/#event-11111111-1111-4111-8111-111111111111"></link>
+    <published>2025-05-21T07:00:00Z</published>
+    <updated>2026-11-20T17:00:00Z</updated>
+    <summary>Spark Social SF, Wednesday, May 21, 2025 at 6:30 PM. 601 Mission Bay Blvd N San Francisco, CA. Yelp: https://www.yelp.com/biz/spark-social-sf-san-francisco</summary>
+  </entry>
+</feed>
