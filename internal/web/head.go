@@ -69,19 +69,19 @@ func get(a []string, i int) string {
 	return ""
 }
 
-func chapterMeta(baseURL string, p *api.ChapterPage) meta {
+func locationMeta(baseURL string, p *api.LocationPage) meta {
 	m := meta{
-		Title:       p.Chapter.Name + " - " + p.Chapter.Location,
-		SiteName:    p.Chapter.Name,
-		Description: p.Chapter.Description,
-		URL:         p.Chapter.URL,
-		Feeds:       &p.Chapter.Feeds,
-		FeedTitle:   p.Chapter.Name,
-		Mastodon:    p.Chapter.Mastodon,
+		Title:       p.Location.Name + " - " + p.Location.City,
+		SiteName:    p.Location.Name,
+		Description: p.Location.Description,
+		URL:         p.Location.URL,
+		Feeds:       &p.Location.Feeds,
+		FeedTitle:   p.Location.Name,
+		Mastodon:    p.Location.Mastodon,
 	}
 	if n := p.Next; n != nil && n.Venue != nil {
 		// A shared link previews the next event.
-		m.Description = "Next: " + n.Venue.Name + ", " + n.Date + ", " + n.TimeRange + ". " + p.Chapter.Description
+		m.Description = "Next: " + n.Venue.Name + ", " + n.Date + ", " + n.TimeRange + ". " + p.Location.Description
 	}
 	if banner, _ := p.HeroImages(); banner != nil {
 		m.Image, m.ImageAlt = baseURL+banner.Card, banner.Alt
@@ -92,8 +92,8 @@ func chapterMeta(baseURL string, p *api.ChapterPage) meta {
 func homeMeta(baseURL string, h *api.Home) meta {
 	m := meta{Title: "Beer Beer Beer", SiteName: "Beer Beer Beer Me",
 		Description: "Join us for monthly beer socials!", URL: baseURL + "/"}
-	if len(h.Chapters) > 0 && h.Chapters[0].Image != nil {
-		m.Image, m.ImageAlt = baseURL+h.Chapters[0].Image.Card, h.Chapters[0].Image.Alt
+	if len(h.Locations) > 0 && h.Locations[0].Image != nil {
+		m.Image, m.ImageAlt = baseURL+h.Locations[0].Image.Card, h.Locations[0].Image.Alt
 	}
 	return m
 }
@@ -112,12 +112,12 @@ func page(shell []byte, m meta, noscript string, data any) []byte {
 	return bytes.Replace(out, []byte("<!--ssr-body-->"), []byte(body), 1)
 }
 
-// noscriptChapter is the chapter page without JavaScript: the heading and
+// noscriptLocation is the location page without JavaScript: the heading and
 // the same list as /{slug}/events.
-func noscriptChapter(p *api.ChapterPage, in feeds.Input) string {
+func noscriptLocation(p *api.LocationPage, in feeds.Input) string {
 	var b bytes.Buffer
-	b.WriteString("<main class=\"noscript\"><h1>" + html.EscapeString(p.Chapter.Name) + "</h1><p>" +
-		html.EscapeString(p.Chapter.Description) + "</p>")
+	b.WriteString("<main class=\"noscript\"><h1>" + html.EscapeString(p.Location.Name) + "</h1><p>" +
+		html.EscapeString(p.Location.Description) + "</p>")
 	feeds.Fragment(&b, in)
 	b.WriteString("</main>")
 	return b.String()
@@ -126,8 +126,8 @@ func noscriptChapter(p *api.ChapterPage, in feeds.Input) string {
 func noscriptHome(h *api.Home) string {
 	var b strings.Builder
 	b.WriteString("<main class=\"noscript\"><h1>Beer Beer Beer</h1><ul>")
-	for _, c := range h.Chapters {
-		b.WriteString(`<li><a href="` + html.EscapeString(c.URL) + `">` + html.EscapeString(c.Location) + `</a></li>`)
+	for _, c := range h.Locations {
+		b.WriteString(`<li><a href="` + html.EscapeString(c.URL) + `">` + html.EscapeString(c.City) + `</a></li>`)
 	}
 	b.WriteString("</ul></main>")
 	return b.String()

@@ -1,6 +1,6 @@
 // The organizers' API (internal/admin). Mirrors its JSON views.
 
-export interface ChapterInfo {
+export interface LocationInfo {
   id: string;
   slug: string;
   name: string;
@@ -136,7 +136,7 @@ async function all<T>(path: string): Promise<T[]> {
   return out;
 }
 
-const chapterPath = (slug: string) => `/api/v1/admin/chapters/${encodeURIComponent(slug)}`;
+const locationPath = (slug: string) => `/api/v1/admin/locations/${encodeURIComponent(slug)}`;
 const eventPath = (id: string) => `/api/v1/admin/events/${encodeURIComponent(id)}`;
 
 /** The form as the API takes it: no image is "" (clear it), not null (leave it). */
@@ -145,12 +145,12 @@ function wire(input: EventInput) {
 }
 
 export const api = {
-  chapter: (slug: string) => call<ChapterInfo>('GET', chapterPath(slug)),
-  events: (slug: string) => all<AdminEvent>(chapterPath(slug) + '/events?detail=true'),
-  venues: (slug: string) => all<VenueInfo>(chapterPath(slug) + '/venues'),
-  images: (slug: string) => all<ImageInfo>(chapterPath(slug) + '/images'),
+  location: (slug: string) => call<LocationInfo>('GET', locationPath(slug)),
+  events: (slug: string) => all<AdminEvent>(locationPath(slug) + '/events?detail=true'),
+  venues: (slug: string) => all<VenueInfo>(locationPath(slug) + '/venues'),
+  images: (slug: string) => all<ImageInfo>(locationPath(slug) + '/images'),
   event: (id: string) => call<AdminEvent>('GET', eventPath(id)),
-  create: (slug: string, input: EventInput) => call<AdminEvent>('POST', chapterPath(slug) + '/events', wire(input)),
+  create: (slug: string, input: EventInput) => call<AdminEvent>('POST', locationPath(slug) + '/events', wire(input)),
   update: (id: string, input: EventInput) => call<AdminEvent>('PATCH', eventPath(id), wire(input)),
   act: (id: string, action: Action) => call<AdminEvent>('POST', `${eventPath(id)}/${action}`),
   /** Deletes a draft; anything else is refused. */
@@ -161,10 +161,10 @@ export const api = {
 };
 
 /** The form's starting values for a new event or an existing one. */
-export function formFrom(e: AdminEvent | null, chapter: ChapterInfo): EventInput {
+export function formFrom(e: AdminEvent | null, location: LocationInfo): EventInput {
   if (!e) {
     return {
-      title: '', date: '', start: chapter.defaultStart, end: chapter.defaultEnd, venueId: '', newVenue: null,
+      title: '', date: '', start: location.defaultStart, end: location.defaultEnd, venueId: '', newVenue: null,
       bannerId: null, photoId: null, notes: '', lumaUrl: '',
     };
   }

@@ -12,7 +12,7 @@
 
   let { me }: { me: Me } = $props();
   const who = $derived(me.name || me.email || 'you');
-  // One chapter today; the editor is written per chapter for later ones.
+  // One location today; the editor is written per location for later ones.
   const slug = 'sf';
   const page = $derived.by(() => {
     const m = /^\/admin\/events\/([^/]+)\/?$/.exec(route.path);

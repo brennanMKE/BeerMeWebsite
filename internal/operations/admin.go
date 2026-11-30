@@ -49,7 +49,7 @@ type whoami struct {
 }
 
 type adminEventsIn struct {
-	Slug   string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug   string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	Status string `json:"status,omitempty" query:"status" jsonschema:"draft, published or cancelled; default all"`
 	When   string `json:"when,omitempty" query:"when" jsonschema:"upcoming (soonest first), past or all (default, newest first)"`
 	Detail bool   `json:"detail,omitempty" query:"detail" jsonschema:"full events instead of compact rows"`
@@ -61,7 +61,7 @@ type adminEventIn struct {
 }
 
 type createEventIn struct {
-	Slug string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	admin.EventInput
 }
 
@@ -76,7 +76,7 @@ type deleted struct {
 }
 
 type createVenueIn struct {
-	Slug string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	admin.VenueInput
 }
 
@@ -86,18 +86,18 @@ type updateVenueIn struct {
 }
 
 type imagesIn struct {
-	Slug string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	paging.Page
 }
 
 type uploadIn struct {
-	Slug string     `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug string     `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	Alt  string     `json:"alt" form:"alt" jsonschema:"alt text: what a person who can't see the image should know"`
 	File apiv1.File `json:"-" form:"file"`
 }
 
 type ticketIn struct {
-	Slug string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	Alt  string `json:"alt" jsonschema:"alt text: what a person who can't see the image should know"`
 }
 
@@ -168,13 +168,13 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 				p := principal(ctx)
 				return whoami{Organizer: *p.Organizer, Via: p.Via, KeyName: p.KeyName, Scopes: p.Scopes, ExpiresAt: p.ExpiresAt}, nil
 			}),
-		apiv1.Define(op("get_chapter_settings", get, "/api/v1/admin/chapters/{slug}", apikeys.EventsRead,
-			"Get a chapter's time zone and default start and end times."),
-			func(ctx context.Context, in slugIn) (admin.ChapterView, error) { return a.Chapter(ctx, in.Slug) }),
+		apiv1.Define(op("get_location_settings", get, "/api/v1/admin/locations/{slug}", apikeys.EventsRead,
+			"Get a location's time zone and default start and end times."),
+			func(ctx context.Context, in slugIn) (admin.LocationView, error) { return a.Location(ctx, in.Slug) }),
 
 		// ---- events
-		apiv1.Define(op("list_events_admin", get, "/api/v1/admin/chapters/{slug}/events", apikeys.EventsRead,
-			"List a chapter's events, drafts included. Compact rows unless detail=true."),
+		apiv1.Define(op("list_events_admin", get, "/api/v1/admin/locations/{slug}/events", apikeys.EventsRead,
+			"List a location's events, drafts included. Compact rows unless detail=true."),
 			func(ctx context.Context, in adminEventsIn) (paging.List[EventRow], error) {
 				vs, next, err := a.ListEvents(ctx, in.Slug, admin.EventFilter{Status: in.Status, When: in.When, Page: in.Page})
 				return paging.NewList(rows(vs, in.Detail), next), err
@@ -182,8 +182,8 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 		apiv1.Define(op("get_event_admin", get, "/api/v1/admin/events/{id}", apikeys.EventsRead,
 			"Get one event in full, drafts included."),
 			func(ctx context.Context, in adminEventIn) (admin.EventView, error) { return a.Event(ctx, in.ID) }),
-		apiv1.Define(with(op("create_event", post, "/api/v1/admin/chapters/{slug}/events", apikeys.EventsWrite,
-			"Create a draft event: date and a venue (venueId or newVenue); times default to the chapter's."),
+		apiv1.Define(with(op("create_event", post, "/api/v1/admin/locations/{slug}/events", apikeys.EventsWrite,
+			"Create a draft event: date and a venue (venueId or newVenue); times default to the location's."),
 			func(o *apiv1.Operation) {
 				o.Status = http.StatusCreated
 				o.Description = "Private until publish_event."
@@ -215,8 +215,8 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 			}),
 
 		// ---- venues
-		apiv1.Define(op("list_venues_admin", get, "/api/v1/admin/chapters/{slug}/venues", apikeys.VenuesRead,
-			"List a chapter's venues with their ids."),
+		apiv1.Define(op("list_venues_admin", get, "/api/v1/admin/locations/{slug}/venues", apikeys.VenuesRead,
+			"List a location's venues with their ids."),
 			func(ctx context.Context, in venuesIn) (paging.List[admin.VenueView], error) {
 				vs, err := a.ListVenues(ctx, in.Slug)
 				if err != nil {
@@ -225,7 +225,7 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 				items, next, err := paging.Slice(vs, in.Page)
 				return paging.NewList(items, next), err
 			}),
-		apiv1.Define(with(op("create_venue", post, "/api/v1/admin/chapters/{slug}/venues", apikeys.VenuesWrite,
+		apiv1.Define(with(op("create_venue", post, "/api/v1/admin/locations/{slug}/venues", apikeys.VenuesWrite,
 			"Add a venue."), func(o *apiv1.Operation) { o.Status = http.StatusCreated }),
 			func(ctx context.Context, in createVenueIn) (admin.VenueView, error) {
 				return a.CreateVenue(ctx, in.Slug, in.VenueInput)
@@ -238,13 +238,13 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 			}),
 
 		// ---- images
-		apiv1.Define(op("list_images", get, "/api/v1/admin/chapters/{slug}/images", apikeys.ImagesRead,
-			"List a chapter's images, newest first."),
+		apiv1.Define(op("list_images", get, "/api/v1/admin/locations/{slug}/images", apikeys.ImagesRead,
+			"List a location's images, newest first."),
 			func(ctx context.Context, in imagesIn) (paging.List[admin.ImageView], error) {
 				vs, next, err := a.ListImages(ctx, in.Slug, in.Page)
 				return paging.NewList(vs, next), err
 			}),
-		apiv1.Define(with(op("upload_image", post, "/api/v1/admin/chapters/{slug}/images", apikeys.ImagesWrite,
+		apiv1.Define(with(op("upload_image", post, "/api/v1/admin/locations/{slug}/images", apikeys.ImagesWrite,
 			"Upload an image as multipart/form-data: file and alt."),
 			func(o *apiv1.Operation) {
 				o.Status, o.Multipart = http.StatusCreated, true
@@ -254,11 +254,11 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 			func(ctx context.Context, in uploadIn) (admin.ImageView, error) {
 				return a.UploadImage(ctx, admin.Upload{Slug: in.Slug, Filename: in.File.Name, Alt: in.Alt, Data: in.File.Data})
 			}),
-		apiv1.Define(with(op("create_image_upload", post, "/api/v1/admin/chapters/{slug}/image-uploads", apikeys.ImagesWrite,
+		apiv1.Define(with(op("create_image_upload", post, "/api/v1/admin/locations/{slug}/image-uploads", apikeys.ImagesWrite,
 			"Get a one-time curl command to upload a local image file (guide topic images)."),
 			func(o *apiv1.Operation) { o.Status = http.StatusCreated }),
 			func(ctx context.Context, in ticketIn) (ticketOut, error) {
-				c, err := a.Chapter(ctx, in.Slug)
+				c, err := a.Location(ctx, in.Slug)
 				if err != nil {
 					return ticketOut{}, err
 				}

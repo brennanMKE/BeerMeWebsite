@@ -20,14 +20,14 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/apierr"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/audit"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/paging"
 )
 
 // Service runs organizer actions.
 type Service struct {
 	Pool    *pgxpool.Pool
-	Store   *chapters.Store
+	Store   *locations.Store
 	Assets  *assets.Service // images; nil refuses uploads
 	BaseURL string
 	Now     func() time.Time // nil is time.Now
@@ -58,13 +58,13 @@ func (s *Service) now() time.Time {
 }
 
 func errEventNotFound() error {
-	return apierr.NotFound("event", "list_events_admin lists a chapter's events with their ids")
+	return apierr.NotFound("event", "list_events_admin lists a location's events with their ids")
 }
 
 // ---- views
 
-// ChapterView is the chapter settings the editor needs.
-type ChapterView struct {
+// LocationView is the location settings the editor needs.
+type LocationView struct {
 	ID           string `json:"id"`
 	Slug         string `json:"slug"`
 	Name         string `json:"name"`
@@ -85,7 +85,7 @@ type VenueView struct {
 	Events  int     `json:"events" jsonschema:"how many events it has hosted, drafts included"`
 }
 
-// ImageView is a chapter image to pick from.
+// ImageView is a location image to pick from.
 type ImageView struct {
 	ID       string `json:"id"`
 	Thumb    string `json:"thumb"`
@@ -96,7 +96,7 @@ type ImageView struct {
 	Height   int    `json:"height"`
 }
 
-// EventView is an event in the editor, with times in the chapter's zone.
+// EventView is an event in the editor, with times in the location's zone.
 type EventView struct {
 	ID          string     `json:"id"`
 	Title       string     `json:"title"`
@@ -118,39 +118,39 @@ type EventView struct {
 	Upcoming    bool       `json:"upcoming"`
 }
 
-func (s *Service) chapterBySlug(ctx context.Context, slug string) (*chapters.Chapter, error) {
-	c, err := s.Store.ChapterBySlug(ctx, slug)
-	if errors.Is(err, chapters.ErrNotFound) {
-		return nil, apierr.NotFound("chapter "+slug, "list_chapters gives the slugs (\"sf\" is San Francisco)")
+func (s *Service) locationBySlug(ctx context.Context, slug string) (*locations.Location, error) {
+	c, err := s.Store.LocationBySlug(ctx, slug)
+	if errors.Is(err, locations.ErrNotFound) {
+		return nil, apierr.NotFound("location "+slug, "list_locations gives the slugs (\"sf\" is San Francisco)")
 	}
 	return c, err
 }
 
-// Chapter is a chapter's settings.
-func (s *Service) Chapter(ctx context.Context, slug string) (ChapterView, error) {
-	c, err := s.chapterBySlug(ctx, slug)
+// Location is a location's settings.
+func (s *Service) Location(ctx context.Context, slug string) (LocationView, error) {
+	c, err := s.locationBySlug(ctx, slug)
 	if err != nil {
-		return ChapterView{}, err
+		return LocationView{}, err
 	}
-	return ChapterView{ID: c.ID, Slug: c.Slug, Name: c.Name, TimeZone: c.TimeZone,
+	return LocationView{ID: c.ID, Slug: c.Slug, Name: c.Name, TimeZone: c.TimeZone,
 		DefaultStart: c.DefaultStart, DefaultEnd: c.DefaultEnd, URL: s.BaseURL + "/" + c.Slug + "/"}, nil
 }
 
 const eventSelect = `
-	SELECT e.id, e.chapter_id, e.title, e.starts_at, e.ends_at, e.status, e.banner_asset, e.photo_asset,
+	SELECT e.id, e.location_id, e.title, e.starts_at, e.ends_at, e.status, e.banner_asset, e.photo_asset,
 	       e.notes, e.luma_url, e.sequence, e.published_at, e.updated_at,
 	       v.id, v.name, v.address, v.yelp_url, v.map_url, v.photo_asset
 	FROM events e LEFT JOIN venues v ON v.id = e.venue_id`
 
 type eventRow struct {
-	chapters.Event
+	locations.Event
 	venue *VenueView
 }
 
 func scanEvent(row pgx.Row) (*eventRow, error) {
 	var e eventRow
 	var vid, vname, vaddr, vyelp, vmap, vphoto *string
-	err := row.Scan(&e.ID, &e.ChapterID, &e.Title, &e.StartsAt, &e.EndsAt, &e.Status, &e.BannerAsset, &e.PhotoAsset,
+	err := row.Scan(&e.ID, &e.LocationID, &e.Title, &e.StartsAt, &e.EndsAt, &e.Status, &e.BannerAsset, &e.PhotoAsset,
 		&e.Notes, &e.LumaURL, &e.Sequence, &e.PublishedAt, &e.UpdatedAt,
 		&vid, &vname, &vaddr, &vyelp, &vmap, &vphoto)
 	if err != nil {
@@ -158,12 +158,12 @@ func scanEvent(row pgx.Row) (*eventRow, error) {
 	}
 	if vid != nil {
 		e.venue = &VenueView{ID: *vid, Name: *vname, Address: *vaddr, Yelp: *vyelp, Map: *vmap, PhotoID: vphoto}
-		e.Venue = &chapters.Venue{ID: *vid, Name: *vname, Address: *vaddr, YelpURL: *vyelp, MapURL: *vmap, PhotoAsset: vphoto}
+		e.Venue = &locations.Venue{ID: *vid, Name: *vname, Address: *vaddr, YelpURL: *vyelp, MapURL: *vmap, PhotoAsset: vphoto}
 	}
 	return &e, nil
 }
 
-func (s *Service) view(c *chapters.Chapter, e *eventRow, now time.Time) EventView {
+func (s *Service) view(c *locations.Location, e *eventRow, now time.Time) EventView {
 	loc := c.Loc()
 	st, en := e.StartsAt.In(loc), e.EndsAt.In(loc)
 	v := EventView{ID: e.ID, Title: e.Title, Status: e.Status, Date: st.Format("2006-01-02"),
@@ -182,17 +182,17 @@ func shortWhen(t time.Time) string {
 	return t.Format("Monday, 1/2, 3:04PM")
 }
 
-// EventFilter narrows a chapter's events.
+// EventFilter narrows a location's events.
 type EventFilter struct {
 	Status string // "", draft, published or cancelled
 	When   string // "", all, upcoming (soonest first) or past (newest first)
 	paging.Page
 }
 
-// ListEvents lists a chapter's events, drafts included: upcoming soonest
+// ListEvents lists a location's events, drafts included: upcoming soonest
 // first, past and all newest first.
 func (s *Service) ListEvents(ctx context.Context, slug string, f EventFilter) ([]EventView, *string, error) {
-	c, err := s.chapterBySlug(ctx, slug)
+	c, err := s.locationBySlug(ctx, slug)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -201,7 +201,7 @@ func (s *Service) ListEvents(ctx context.Context, slug string, f EventFilter) ([
 		return nil, nil, err
 	}
 	switch f.Status {
-	case "", chapters.Draft, chapters.Published, chapters.Cancelled:
+	case "", locations.Draft, locations.Published, locations.Cancelled:
 	default:
 		return nil, nil, apierr.Field("status", "status must be draft, published or cancelled, or left out for all.")
 	}
@@ -211,7 +211,7 @@ func (s *Service) ListEvents(ctx context.Context, slug string, f EventFilter) ([
 		args = append(args, v)
 		return "$" + strconv.Itoa(len(args))
 	}
-	where, order, cmp := ` WHERE e.chapter_id = $1`, ` ORDER BY e.starts_at DESC, e.id DESC`, "<"
+	where, order, cmp := ` WHERE e.location_id = $1`, ` ORDER BY e.starts_at DESC, e.id DESC`, "<"
 	if f.Status != "" {
 		where += ` AND e.status = ` + arg(f.Status)
 	}
@@ -257,7 +257,7 @@ func (s *Service) ListEvents(ctx context.Context, slug string, f EventFilter) ([
 	return out, nil, rows.Err()
 }
 
-func (s *Service) loadEvent(ctx context.Context, q querier, id string) (*chapters.Chapter, *eventRow, error) {
+func (s *Service) loadEvent(ctx context.Context, q querier, id string) (*locations.Location, *eventRow, error) {
 	if !isUUID(id) {
 		return nil, nil, errEventNotFound()
 	}
@@ -269,10 +269,10 @@ func (s *Service) loadEvent(ctx context.Context, q querier, id string) (*chapter
 		return nil, nil, err
 	}
 	var slug string
-	if err := q.QueryRow(ctx, `SELECT slug FROM chapters WHERE id = $1`, e.ChapterID).Scan(&slug); err != nil {
+	if err := q.QueryRow(ctx, `SELECT slug FROM locations WHERE id = $1`, e.LocationID).Scan(&slug); err != nil {
 		return nil, nil, err
 	}
-	c, err := s.Store.ChapterBySlug(ctx, slug)
+	c, err := s.Store.LocationBySlug(ctx, slug)
 	return c, e, err
 }
 
@@ -315,11 +315,11 @@ func (v *VenueInput) clean() error {
 }
 
 // EventInput is a new event, or changes to one: a field left out keeps its
-// value (on create, the chapter's default times).
+// value (on create, the location's default times).
 type EventInput struct {
 	Title    *string     `json:"title,omitempty" jsonschema:"blank or left out: the venue's name"`
-	Date     *string     `json:"date,omitempty" jsonschema:"YYYY-MM-DD, in the chapter's time zone"`
-	Start    *string     `json:"start,omitempty" jsonschema:"HH:MM 24-hour local; default the chapter's"`
+	Date     *string     `json:"date,omitempty" jsonschema:"YYYY-MM-DD, in the location's time zone"`
+	Start    *string     `json:"start,omitempty" jsonschema:"HH:MM 24-hour local; default the location's"`
 	End      *string     `json:"end,omitempty" jsonschema:"HH:MM; at or before start means past midnight"`
 	VenueID  *string     `json:"venueId,omitempty" jsonschema:"an existing venue's id"`
 	NewVenue *VenueInput `json:"newVenue,omitempty" jsonschema:"creates the venue (or reuses one with the same name and address) instead of venueId"`
@@ -428,35 +428,35 @@ func nilIfEmpty(p *string) *string {
 
 // resolveVenue returns the event's venue id, creating the new venue if asked.
 // A new venue with the same name and address as an existing one reuses it.
-func resolveVenue(ctx context.Context, tx pgx.Tx, chapterID string, f *form) (string, string, error) {
+func resolveVenue(ctx context.Context, tx pgx.Tx, locationID string, f *form) (string, string, error) {
 	if f.NewVenue != nil {
 		v := f.NewVenue
 		var id string
-		err := tx.QueryRow(ctx, `INSERT INTO venues (chapter_id, name, address, yelp_url, map_url)
+		err := tx.QueryRow(ctx, `INSERT INTO venues (location_id, name, address, yelp_url, map_url)
 			VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (chapter_id, name, address) DO UPDATE SET updated_at = now()
-			RETURNING id`, chapterID, v.Name, v.Address, v.Yelp, v.Map).Scan(&id)
+			ON CONFLICT (location_id, name, address) DO UPDATE SET updated_at = now()
+			RETURNING id`, locationID, v.Name, v.Address, v.Yelp, v.Map).Scan(&id)
 		return id, v.Name, err
 	}
 	var name string
-	err := tx.QueryRow(ctx, `SELECT name FROM venues WHERE id = $1 AND chapter_id = $2`, f.VenueID, chapterID).Scan(&name)
+	err := tx.QueryRow(ctx, `SELECT name FROM venues WHERE id = $1 AND location_id = $2`, f.VenueID, locationID).Scan(&name)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", apierr.Field("venue", "That venue does not exist in this chapter; list_venues_admin gives the ids.")
+		return "", "", apierr.Field("venue", "That venue does not exist in this location; list_venues_admin gives the ids.")
 	}
 	return f.VenueID, name, err
 }
 
-func checkImages(ctx context.Context, tx pgx.Tx, chapterID string, f *form) error {
+func checkImages(ctx context.Context, tx pgx.Tx, locationID string, f *form) error {
 	for field, id := range map[string]*string{"bannerId": f.BannerID, "photoId": f.PhotoID} {
 		if id == nil {
 			continue
 		}
 		var ok bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM assets WHERE id = $1 AND chapter_id = $2)`, *id, chapterID).Scan(&ok); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM assets WHERE id = $1 AND location_id = $2)`, *id, locationID).Scan(&ok); err != nil {
 			return err
 		}
 		if !ok {
-			return apierr.Field(field, "That image does not exist in this chapter; list_images gives the ids.")
+			return apierr.Field(field, "That image does not exist in this location; list_images gives the ids.")
 		}
 	}
 	return nil
@@ -464,7 +464,7 @@ func checkImages(ctx context.Context, tx pgx.Tx, chapterID string, f *form) erro
 
 // CreateEvent adds a draft. Nothing public changes until it is published.
 func (s *Service) CreateEvent(ctx context.Context, slug string, in EventInput) (EventView, error) {
-	c, err := s.chapterBySlug(ctx, slug)
+	c, err := s.locationBySlug(ctx, slug)
 	if err != nil {
 		return EventView{}, err
 	}
@@ -488,7 +488,7 @@ func (s *Service) CreateEvent(ctx context.Context, slug string, in EventInput) (
 		if err := checkImages(ctx, tx, c.ID, &f); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO events (chapter_id, venue_id, title, starts_at, ends_at,
+		if err := tx.QueryRow(ctx, `INSERT INTO events (location_id, venue_id, title, starts_at, ends_at,
 				status, banner_asset, photo_asset, notes, luma_url)
 			VALUES ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9) RETURNING id`,
 			c.ID, venueID, f.Title, starts, ends, f.BannerID, f.PhotoID, f.Notes, f.LumaURL).Scan(&id); err != nil {
@@ -571,10 +571,10 @@ var transitions = map[string]struct {
 	past string
 	hint string
 }{
-	Publish:   {chapters.Draft, `status = 'published', published_at = COALESCE(published_at, now())`, "published", "only a draft can be published"},
-	Unpublish: {chapters.Published, `status = 'draft'`, "unpublished", "only a published event can be unpublished; reinstate a cancelled one first"},
-	Cancel:    {chapters.Published, `status = 'cancelled', cancelled_at = now()`, "cancelled", "only a published event can be cancelled; a draft can be deleted instead"},
-	Reinstate: {chapters.Cancelled, `status = 'published', cancelled_at = NULL`, "reinstated", "only a cancelled event can be reinstated"},
+	Publish:   {locations.Draft, `status = 'published', published_at = COALESCE(published_at, now())`, "published", "only a draft can be published"},
+	Unpublish: {locations.Published, `status = 'draft'`, "unpublished", "only a published event can be unpublished; reinstate a cancelled one first"},
+	Cancel:    {locations.Published, `status = 'cancelled', cancelled_at = now()`, "cancelled", "only a published event can be cancelled; a draft can be deleted instead"},
+	Reinstate: {locations.Cancelled, `status = 'published', cancelled_at = NULL`, "reinstated", "only a cancelled event can be reinstated"},
 }
 
 // Transition publishes, unpublishes, cancels or reinstates an event.
@@ -618,9 +618,9 @@ func (s *Service) Duplicate(ctx context.Context, id string) (EventView, error) {
 		}
 		starts := nextMonthSameWeekday(e.StartsAt.In(c.Loc()))
 		ends := starts.Add(e.EndsAt.Sub(e.StartsAt))
-		if err := tx.QueryRow(ctx, `INSERT INTO events (chapter_id, venue_id, title, starts_at, ends_at,
+		if err := tx.QueryRow(ctx, `INSERT INTO events (location_id, venue_id, title, starts_at, ends_at,
 				status, banner_asset, photo_asset, notes, luma_url)
-			SELECT chapter_id, venue_id, title, $2, $3, 'draft', banner_asset, photo_asset, notes, ''
+			SELECT location_id, venue_id, title, $2, $3, 'draft', banner_asset, photo_asset, notes, ''
 			FROM events WHERE id = $1 RETURNING id`, id, starts, ends).Scan(&newID); err != nil {
 			return err
 		}

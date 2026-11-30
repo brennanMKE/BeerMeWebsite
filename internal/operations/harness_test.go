@@ -25,8 +25,8 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/mcpserver"
 	"github.com/brennanMKE/BeerMeWebsite/internal/operations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/social"
@@ -81,9 +81,9 @@ func setup(t *testing.T) *harness {
 	ctx := context.Background()
 	logBuf := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logBuf, nil))
-	store := &chapters.Store{Pool: pool}
+	store := &locations.Store{Pool: pool}
 	as := &assets.Service{Provider: memory.New(), Template: bucket.Baseline("https://x"), Prefix: "beerme-test-",
-		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: store, Pool: pool}
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Locations: store, Pool: pool}
 	if err := legacy.Import(ctx, pool, as, "../admin/testdata/old", slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
 		t.Fatal(err)
 	}

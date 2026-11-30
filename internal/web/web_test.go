@@ -17,9 +17,9 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/config"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/testdb"
 )
 
@@ -31,9 +31,9 @@ func site(t *testing.T) http.Handler {
 	t.Helper()
 	pool := testdb.New(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	store := &chapters.Store{Pool: pool}
+	store := &locations.Store{Pool: pool}
 	as := &assets.Service{Provider: memory.New(), Template: bucket.Baseline(base), Prefix: "beerme-test-",
-		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: store, Pool: pool}
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Locations: store, Pool: pool}
 	if err := legacy.Import(context.Background(), pool, as, "testdata/old", log); err != nil {
 		t.Fatal(err)
 	}
@@ -54,9 +54,9 @@ func site(t *testing.T) http.Handler {
 func TestAPIRoutes(t *testing.T) {
 	pool := testdb.New(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	store := &chapters.Store{Pool: pool}
+	store := &locations.Store{Pool: pool}
 	as := &assets.Service{Provider: memory.New(), Template: bucket.Baseline(base), Prefix: "beerme-test-",
-		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: store, Pool: pool}
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Locations: store, Pool: pool}
 	if err := legacy.Import(context.Background(), pool, as, "testdata/old", log); err != nil {
 		t.Fatal(err)
 	}
@@ -68,10 +68,10 @@ func TestAPIRoutes(t *testing.T) {
 		API: stub("api"), PublicMCP: stub("mcp"), AdminMCP: stub("admin-mcp")}
 	h := s.Handler()
 	for _, tc := range []struct{ method, path, want string }{
-		{"GET", "/api/v1/chapters/sf/events", "api"},
-		{"POST", "/api/v1/admin/chapters/sf/events", "api"},
+		{"GET", "/api/v1/locations/sf/events", "api"},
+		{"POST", "/api/v1/admin/locations/sf/events", "api"},
 		{"PATCH", "/api/v1/admin/events/x", "api"},
-		{"OPTIONS", "/api/v1/chapters", "api"},
+		{"OPTIONS", "/api/v1/locations", "api"},
 		{"POST", "/mcp", "mcp"},
 		{"GET", "/mcp", "mcp"},
 		{"POST", "/admin/mcp", "admin-mcp"},
@@ -119,7 +119,7 @@ func TestPublicURLs(t *testing.T) {
 		{"/sf/atom", "application/atom+xml; charset=utf-8", 200, "tag:beerbeerbeer.me,2025:sf/event/"},
 		{"/sf/events", "text/html; charset=utf-8", 200, "Standard Deviant</a>, Wednesday, 7/16, 7PM</li>"},
 		{"/sf/events.json", "application/json; charset=utf-8", 200, `"domainName": "beerbeerbeer.me"`},
-		{"/api/chapters/sf", "application/json; charset=utf-8", 200, `"name":"SF Beer"`},
+		{"/api/locations/sf", "application/json; charset=utf-8", 200, `"name":"SF Beer"`},
 		{"/favicon.ico", "", 200, "icon"},
 		{"/nope", "text/html", 404, ""},
 		{"/sf/nope.jpg", "text/html", 404, ""},
@@ -166,7 +166,7 @@ func TestLegacyImageRedirectsToServedVariant(t *testing.T) {
 	}
 }
 
-func TestChapterSubdomain(t *testing.T) {
+func TestLocationSubdomain(t *testing.T) {
 	h := site(t)
 	res := fetch(t, h, "sf.beerbeerbeer.me", "/.well-known/atproto-did")
 	if b := body(t, res); res.StatusCode != 200 || b != "did:plc:soiwup4dlevrwj57xpaach74" {
@@ -177,13 +177,13 @@ func TestChapterSubdomain(t *testing.T) {
 		t.Errorf("sf host: %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	if res := fetch(t, h, "zz.beerbeerbeer.me", "/.well-known/atproto-did"); res.StatusCode != 404 {
-		t.Errorf("unknown chapter host: %d", res.StatusCode)
+		t.Errorf("unknown location host: %d", res.StatusCode)
 	}
 }
 
 func TestEventICS(t *testing.T) {
 	h := site(t)
-	res := fetch(t, h, "www.beerbeerbeer.me", "/api/chapters/sf")
+	res := fetch(t, h, "www.beerbeerbeer.me", "/api/locations/sf")
 	b := body(t, res)
 	i := strings.Index(b, `"ics":"`)
 	if i < 0 {

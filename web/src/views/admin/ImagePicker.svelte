@@ -67,7 +67,7 @@
         </button>
       {/each}
       {#if images.length === 0}
-        <p class="muted empty">No images have been added for this chapter yet.</p>
+        <p class="muted empty">No images have been added for this location yet.</p>
       {/if}
     </div>
   {/if}

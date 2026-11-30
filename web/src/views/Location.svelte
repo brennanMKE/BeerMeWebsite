@@ -1,15 +1,15 @@
 <script lang="ts">
-  import type { ChapterPage } from '../lib/types';
+  import type { LocationPage } from '../lib/types';
   import EventList from './EventList.svelte';
   import NextEvent from './NextEvent.svelte';
 
-  let { page }: { page: ChapterPage } = $props();
+  let { page }: { page: LocationPage } = $props();
 
-  const chapter = $derived(page.chapter);
+  const location = $derived(page.location);
   // The banner and round photo follow the featured event, as the old page
-  // did by hand, falling back to the chapter's own.
-  const banner = $derived(page.featured?.banner ?? chapter.banner);
-  const profile = $derived(page.featured?.photo ?? chapter.profile);
+  // did by hand, falling back to the location's own.
+  const banner = $derived(page.featured?.banner ?? location.banner);
+  const profile = $derived(page.featured?.photo ?? location.profile);
 </script>
 
 <div class="banner">
@@ -21,26 +21,26 @@
   {:else}
     <div class="profile"></div>
   {/if}
-  <h1>{chapter.name}</h1>
-  <p>{chapter.description}</p>
+  <h1>{location.name}</h1>
+  <p>{location.description}</p>
 
   <nav class="feed-icons" aria-label="Subscribe and follow">
-    <a href={chapter.feeds.webcal} title="Subscribe via iCal">
+    <a href={location.feeds.webcal} title="Subscribe via iCal">
       <img src="/images/ical.png" alt="iCal" />
     </a>
-    <a href={chapter.feeds.rss} title="Subscribe via RSS">
+    <a href={location.feeds.rss} title="Subscribe via RSS">
       <img src="/images/rss.png" alt="RSS" />
     </a>
-    <a href={chapter.feeds.atom} title="Subscribe via Atom">
+    <a href={location.feeds.atom} title="Subscribe via Atom">
       <img src="/images/atom.png" alt="Atom" />
     </a>
-    {#if chapter.bluesky}
-      <a href={chapter.bluesky} title="Follow on Bluesky">
+    {#if location.bluesky}
+      <a href={location.bluesky} title="Follow on Bluesky">
         <img src="/images/bluesky.png" alt="Bluesky" />
       </a>
     {/if}
-    {#if chapter.mastodon}
-      <a href={chapter.mastodon} title="Follow on Mastodon" rel="me">
+    {#if location.mastodon}
+      <a href={location.mastodon} title="Follow on Mastodon" rel="me">
         <img src="/images/mastodon.svg" alt="Mastodon" />
       </a>
     {/if}

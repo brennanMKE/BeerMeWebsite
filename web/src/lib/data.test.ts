@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inlineData, slugFromPath } from './data';
 
 describe('slugFromPath', () => {
-  it('finds a chapter slug', () => {
+  it('finds a location slug', () => {
     expect(slugFromPath('/sf/')).toBe('sf');
     expect(slugFromPath('/sf')).toBe('sf');
   });

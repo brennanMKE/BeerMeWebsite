@@ -23,7 +23,7 @@ func TestMCP(t *testing.T) {
 		t.Errorf("serverInfo %v", info)
 	}
 	names, size := h.tools("/mcp", "")
-	want := []string{"get_chapter", "get_event", "guide", "list_chapters", "list_events", "list_venues", "next_event"}
+	want := []string{"get_event", "get_location", "guide", "list_events", "list_locations", "list_venues", "next_event"}
 	slices.Sort(names)
 	if !slices.Equal(names, want) {
 		t.Errorf("public tools = %v", names)
@@ -33,9 +33,9 @@ func TestMCP(t *testing.T) {
 	if isErr || !strings.Contains(text, `"nextCursor"`) || !strings.Contains(text, "Crafty Fox") {
 		t.Errorf("list_events = %s", text)
 	}
-	text, isErr = h.call("/mcp", "", "get_chapter", map[string]any{"slug": "la"})
-	if !isErr || !strings.Contains(text, `"not_found"`) || !strings.Contains(text, "list_chapters") {
-		t.Errorf("unknown chapter = %v %s", isErr, text)
+	text, isErr = h.call("/mcp", "", "get_location", map[string]any{"slug": "la"})
+	if !isErr || !strings.Contains(text, `"not_found"`) || !strings.Contains(text, "list_locations") {
+		t.Errorf("unknown location = %v %s", isErr, text)
 	}
 	text, isErr = h.call("/mcp", "", "list_events", map[string]any{"slug": "sf", "status": "draft"})
 	if !isErr || !strings.Contains(text, "It takes: slug, when, detail, limit, cursor") {
@@ -177,7 +177,7 @@ func TestRegistryRules(t *testing.T) {
 	op, _ := h.reg.Lookup("list_events")
 	bad := map[string]func(o *apiv1.Operation){
 		"public write":        func(o *apiv1.Operation) { o.Name, o.Method = "x1", http.MethodPost },
-		"public under admin":  func(o *apiv1.Operation) { o.Name, o.Path = "x2", "/api/v1/admin/chapters/{slug}/events" },
+		"public under admin":  func(o *apiv1.Operation) { o.Name, o.Path = "x2", "/api/v1/admin/locations/{slug}/events" },
 		"admin outside admin": func(o *apiv1.Operation) { o.Name, o.Access, o.Scope = "x3", apiv1.Scoped, apikeys.EventsRead },
 		"write with read scope": func(o *apiv1.Operation) {
 			o.Name, o.Path, o.Method, o.Access, o.Scope = "x4", "/api/v1/admin/x/{slug}", http.MethodPost, apiv1.Scoped, apikeys.EventsRead

@@ -1,6 +1,6 @@
 # Social posts: Bluesky and Mastodon
 
-Each chapter can post its events to one Bluesky account and one Mastodon
+Each location can post its events to one Bluesky account and one Mastodon
 account (PRD §5.4). Publishing an event writes the posts; a worker in the
 server sends them at their times. This page covers connecting the accounts,
 what gets posted when, and the switches that stop it.
@@ -8,7 +8,7 @@ what gets posted when, and the switches that stop it.
 ## Connect the accounts
 
 Settings (`/admin/settings`) is for admin organizers. Credentials are saved
-per chapter, sealed with `ENCRYPTION_KEY` ([configuration.md](configuration.md)),
+per location, sealed with `ENCRYPTION_KEY` ([configuration.md](configuration.md)),
 and are write-only: no screen, API call, log line or audit entry shows them
 again. Leaving the secret field blank when saving keeps the saved one. If the
 server has no `ENCRYPTION_KEY`, Settings says connections are off and the rest
@@ -26,7 +26,7 @@ Use an app password, never the account password. An app password can post
 but cannot change the account's password or delete it, and can be revoked on
 its own.
 
-1. Sign in to Bluesky as the chapter's account (SF: `sf.beerbeerbeer.me`).
+1. Sign in to Bluesky as the location's account (SF: `sf.beerbeerbeer.me`).
 2. Settings → Privacy and security → App passwords → Add App Password.
    Name it after the site ("beerbeerbeer.me"). Leave "Allow access to your
    direct messages" off.
@@ -42,7 +42,7 @@ the old one in Bluesky.
 
 The instance is not chosen yet (PRD Q1); any `https` instance works.
 
-1. Sign in on the instance as the chapter's account.
+1. Sign in on the instance as the location's account.
 2. Preferences → Development → New application. Name: "beerbeerbeer.me";
    website: `https://www.beerbeerbeer.me`. Scopes: untick everything, then
    tick only **`write:statuses`** and **`write:media`**. (Some older instances
@@ -60,7 +60,7 @@ Every post is a row in `social_posts`, one per network, with a state:
 
 | When | What happens |
 |---|---|
-| **Publish** | For each connected account: an **announcement**, scheduled after the chapter's grace period (default 2 minutes), and a **reminder** at the reminder time (default 10:00, chapter time) on the event's day. A past event gets nothing; a reminder that would fall before the announcement or after the start is left out. |
+| **Publish** | For each connected account: an **announcement**, scheduled after the location's grace period (default 2 minutes), and a **reminder** at the reminder time (default 10:00, location time) on the event's day. A past event gets nothing; a reminder that would fall before the announcement or after the start is left out. |
 | **Unpublish** | Every post not yet sent is cancelled. Within the grace period, that means nothing was posted. Publishing again writes fresh posts, except an announcement that already went. |
 | **Cancel** a published event | Posts not yet sent are dropped. Where the announcement **had** gone out, a **cancellation** post is written for that account, after the same grace period. Before any announcement, cancelling just drops the pending posts. |
 | **Reinstate** | A cancellation post that has not gone is dropped; the announcement and reminder come back where they had not gone. |
@@ -86,7 +86,7 @@ Connections and templates are changed only from an admin's browser session.
 
 ## What a post says
 
-The text comes from the chapter's template for its kind (Settings → Posts),
+The text comes from the location's template for its kind (Settings → Posts),
 with these placeholders:
 
 | Placeholder | Becomes |
@@ -97,7 +97,7 @@ with these placeholders:
 | `{time}` | `6PM–8PM` |
 | `{address}` | the bar's address |
 | `{url}` | the event on the site: `https://www.beerbeerbeer.me/sf/#event-…` (short links come later) |
-| `{hashtags}` | the chapter's hashtags, `#sanfrancisco #swiftlang` |
+| `{hashtags}` | the location's hashtags, `#sanfrancisco #swiftlang` |
 
 The defaults:
 
@@ -155,7 +155,7 @@ sending it again.
 ## Stopping it
 
 - **Pause all posting** (Settings → Posting, or `set_social_paused`): nothing
-  is sent for any chapter until resumed. Any organizer with `social:write` may
+  is sent for any location until resumed. Any organizer with `social:write` may
   pause; resuming needs an admin. Posts that came due meanwhile go when
   resumed; skip any that are no longer right first.
 - **`SOCIAL_PAUSED=1`** on the server pauses the same way, and Settings cannot

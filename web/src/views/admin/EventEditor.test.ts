@@ -5,7 +5,7 @@ import { answer, dialog, notice } from './dialog.svelte';
 import EventEditor from './EventEditor.svelte';
 import { navigate, route } from './router.svelte';
 
-const chapter = { id: 'c', slug: 'sf', name: 'SF Beer', timeZone: 'America/Los_Angeles', defaultStart: '18:00', defaultEnd: '20:00', url: '' };
+const sfLocation = { id: 'c', slug: 'sf', name: 'SF Beer', timeZone: 'America/Los_Angeles', defaultStart: '18:00', defaultEnd: '20:00', url: '' };
 const fox = { id: 'v1', name: 'Crafty Fox', address: '1700 Mission St', yelp: '', map: '', photoId: null, events: 2 };
 const zam = { id: 'v2', name: 'Zam Zam', address: '1633 Haight St', yelp: 'https://www.yelp.com/biz/zam-zam', map: '', photoId: null, events: 1 };
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -31,7 +31,7 @@ function stub(more: (c: Call) => Promise<Response> | null = () => null) {
     if (special) return special;
     if (url.includes('/venues?')) return respond({ items: [fox, zam], nextCursor: null });
     if (url.includes('/images?')) return respond({ items: [], nextCursor: null });
-    if (url === '/api/v1/admin/chapters/sf') return respond(chapter);
+    if (url === '/api/v1/admin/locations/sf') return respond(sfLocation);
     if (url.endsWith('/social-posts')) return respond({ items: [], nextCursor: null });
     if (url === '/api/v1/admin/events/' + ID && c.method === 'GET') return respond(draft);
     return respond({ error: { code: 'internal', message: 'unexpected ' + url } }, 500);
@@ -105,7 +105,7 @@ describe('EventEditor', () => {
     await settle();
 
     const post = calls.find((c) => c.method === 'POST')!;
-    expect(post.url).toBe('/api/v1/admin/chapters/sf/events');
+    expect(post.url).toBe('/api/v1/admin/locations/sf/events');
     expect(post.body).toMatchObject({ venueId: 'v1', date: '2026-12-08', start: '18:00', end: '20:00', newVenue: null });
     expect(location.pathname).toBe('/admin/events/' + ID);
     expect(notice.text).toBe('Saved as a draft. Publish it when it is ready.');

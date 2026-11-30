@@ -20,19 +20,19 @@ const TicketLifetime = 10 * time.Minute
 // ErrTicket covers an unknown, used, expired or mismatched ticket alike.
 var ErrTicket = errors.New("apikeys: invalid upload ticket")
 
-// Ticket is a claimed upload ticket: who may upload, to which chapter,
+// Ticket is a claimed upload ticket: who may upload, to which location,
 // with which alt text.
 type Ticket struct {
-	ID        string
-	ChapterID string
-	AltText   string
-	Principal *auth.Principal
+	ID         string
+	LocationID string
+	AltText    string
+	Principal  *auth.Principal
 }
 
 // CreateTicket makes a single-use ticket for the context's caller to upload
-// one image to a chapter. It returns the ticket id (for the URL), its
+// one image to a location. It returns the ticket id (for the URL), its
 // secret (for the Authorization header) and its expiry.
-func (s *Store) CreateTicket(ctx context.Context, p *auth.Principal, chapterID, alt string) (string, string, time.Time, error) {
+func (s *Store) CreateTicket(ctx context.Context, p *auth.Principal, locationID, alt string) (string, string, time.Time, error) {
 	secret, err := Generate(TicketPrefix)
 	if err != nil {
 		return "", "", time.Time{}, fmt.Errorf("apikeys: ticket: %w", err)
@@ -44,8 +44,8 @@ func (s *Store) CreateTicket(ctx context.Context, p *auth.Principal, chapterID, 
 		keyID = &p.KeyID
 	}
 	var id string
-	err = s.Pool.QueryRow(ctx, `INSERT INTO upload_tickets (secret_hash, chapter_id, organizer_id, api_key_id, alt_text, created_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, Hash(secret), chapterID, p.Organizer.ID, keyID, alt, now, exp).Scan(&id)
+	err = s.Pool.QueryRow(ctx, `INSERT INTO upload_tickets (secret_hash, location_id, organizer_id, api_key_id, alt_text, created_at, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, Hash(secret), locationID, p.Organizer.ID, keyID, alt, now, exp).Scan(&id)
 	return id, secret, exp, err
 }
 
@@ -61,12 +61,12 @@ func (s *Store) ClaimTicket(ctx context.Context, id, secret string) (*Ticket, er
 	var t Ticket
 	var o auth.Organizer
 	var keyID, keyName *string
-	err := s.Pool.QueryRow(ctx, `SELECT t.secret_hash, t.chapter_id, t.alt_text, o.id, o.email, o.display_name, o.is_admin, k.id, k.name
+	err := s.Pool.QueryRow(ctx, `SELECT t.secret_hash, t.location_id, t.alt_text, o.id, o.email, o.display_name, o.is_admin, k.id, k.name
 		FROM upload_tickets t JOIN organizers o ON o.id = t.organizer_id
 		LEFT JOIN api_keys k ON k.id = t.api_key_id
 		WHERE t.id = $1 AND t.used_at IS NULL AND t.expires_at > $2 AND o.disabled_at IS NULL
 		  AND (t.api_key_id IS NULL OR (k.revoked_at IS NULL AND k.expires_at > $2))`, id, now).
-		Scan(&hash, &t.ChapterID, &t.AltText, &o.ID, &o.Email, &o.DisplayName, &o.IsAdmin, &keyID, &keyName)
+		Scan(&hash, &t.LocationID, &t.AltText, &o.ID, &o.Email, &o.DisplayName, &o.IsAdmin, &keyID, &keyName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTicket
 	}

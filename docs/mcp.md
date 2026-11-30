@@ -22,8 +22,8 @@ No key, so this one is safe to share in a project's `.mcp.json`.
 
 | Tool | Does |
 |---|---|
-| `list_chapters` | the cities (just `sf` today) |
-| `get_chapter` | description, time zone, feed URLs, social links, the next event |
+| `list_locations` | the cities (just `sf` today) |
+| `get_location` | description, time zone, feed URLs, social links, the next event |
 | `list_events` | upcoming, past or all; compact rows unless `detail: true`; paged |
 | `get_event` | one event in full: venue, address, map and Yelp links, `.ics`, Luma, images |
 | `next_event` | the next event still on, in full, or `null` |
@@ -97,7 +97,7 @@ cannot call, a tool outside its scopes.
 |---|---|---|
 | `whoami` | any key | |
 | `guide` | any key | the same as the public one |
-| `get_chapter_settings` | `events:read` | time zone, default times |
+| `get_location_settings` | `events:read` | time zone, default times |
 | `list_events_admin` | `events:read` | drafts included; filters `status`, `when` |
 | `get_event_admin` | `events:read` | |
 | `create_event` | `events:write` | a draft; private until published |
@@ -130,7 +130,7 @@ so a key can never make or revoke keys); and `save_social_connection`,
 password or a Mastodon token).
 
 `publish_event` also queues the event's social posts: an announcement after
-the chapter's grace period (2 minutes by default) and a reminder at 10:00 on
+the location's grace period (2 minutes by default) and a reminder at 10:00 on
 the day. Unpublishing within the grace period means nothing is posted.
 
 A description that starts with **PUBLIC** changes what the public sees at

@@ -5,14 +5,14 @@
 </script>
 
 <main>
-  {#each home.chapters as c (c.slug)}
+  {#each home.locations as c (c.slug)}
     <a href={c.url} class="cta-button">
       {#if c.image}<img class="photo" src={c.image.card} alt="" />{/if}
-      <span class="label">{c.location}</span>
+      <span class="label">{c.city}</span>
       {#if c.profile}<img class="profile" src={c.profile.thumb} alt="" />{/if}
     </a>
   {:else}
-    <p>No chapters yet.</p>
+    <p>No locations yet.</p>
   {/each}
 </main>
 

@@ -44,27 +44,27 @@ const (
 // Placeholders a template may use.
 var Placeholders = []string{"{title}", "{venue}", "{date}", "{time}", "{address}", "{url}", "{hashtags}"}
 
-// MaxHashtags is how many hashtags a chapter may have; they go on the last line.
+// MaxHashtags is how many hashtags a location may have; they go on the last line.
 const MaxHashtags = 2
 
 // MaxTemplate caps a template's length.
 const MaxTemplate = 1000
 
-// DefaultTemplate is a kind's built-in template for a chapter.
-func DefaultTemplate(kind, chapterName string) string {
+// DefaultTemplate is a kind's built-in template for a location.
+func DefaultTemplate(kind, locationName string) string {
 	switch kind {
 	case Reminder:
-		return "Tonight: " + chapterName + " at {venue}, {time}.\n{address}\n\n{url}\n\n{hashtags}"
+		return "Tonight: " + locationName + " at {venue}, {time}.\n{address}\n\n{url}\n\n{hashtags}"
 	case Cancelled:
-		return "Cancelled: " + chapterName + " at {venue} on {date} is off. Sorry!\n\n{url}\n\n{hashtags}"
+		return "Cancelled: " + locationName + " at {venue} on {date} is off. Sorry!\n\n{url}\n\n{hashtags}"
 	}
-	return chapterName + " this month: {venue}, {date}, {time}.\n{address}\n\n{url}\n\n{hashtags}"
+	return locationName + " this month: {venue}, {date}, {time}.\n{address}\n\n{url}\n\n{hashtags}"
 }
 
 // Details are what a post says about its event.
 type Details struct {
 	Title, Venue, Address, URL string
-	Starts, Ends               time.Time // in the chapter's zone
+	Starts, Ends               time.Time // in the location's zone
 	Hashtags                   []string  // without the #
 }
 

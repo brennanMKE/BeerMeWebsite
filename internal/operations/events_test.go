@@ -20,7 +20,7 @@ type venueList struct {
 func (h *harness) venueID(name string) string {
 	h.t.Helper()
 	var vs venueList
-	h.do("GET", "/api/v1/admin/chapters/sf/venues?limit=200", "session:"+h.adminID, nil).json(h.t, &vs)
+	h.do("GET", "/api/v1/admin/locations/sf/venues?limit=200", "session:"+h.adminID, nil).json(h.t, &vs)
 	for _, v := range vs.Items {
 		if v.Name == name {
 			return v.ID
@@ -35,7 +35,7 @@ func (h *harness) publicTitles() []string {
 	var out struct {
 		Items []struct{ Title, Status string }
 	}
-	h.do("GET", "/api/v1/chapters/sf/events?when=all&limit=200", "", nil).json(h.t, &out)
+	h.do("GET", "/api/v1/locations/sf/events?when=all&limit=200", "", nil).json(h.t, &out)
 	var titles []string
 	for _, e := range out.Items {
 		titles = append(titles, e.Title+"/"+e.Status)
@@ -60,9 +60,9 @@ func TestEventLifecycle(t *testing.T) {
 	fox := h.venueID("Crafty Fox")
 
 	// A draft at an existing venue; a blank title takes the venue's name,
-	// and times default to the chapter's.
+	// and times default to the location's.
 	var ev admin.EventView
-	r := h.do("POST", "/api/v1/admin/chapters/sf/events", s, map[string]any{"date": "2026-12-08", "venueId": fox})
+	r := h.do("POST", "/api/v1/admin/locations/sf/events", s, map[string]any{"date": "2026-12-08", "venueId": fox})
 	if r.Code != 201 {
 		t.Fatalf("create = %d %s", r.Code, r.Body)
 	}
@@ -150,15 +150,15 @@ func TestEventLifecycle(t *testing.T) {
 
 	// The list pages with a cursor, compact unless detail=true.
 	var page1, page2 eventList
-	h.do("GET", "/api/v1/admin/chapters/sf/events?limit=10&detail=true", s, nil).json(t, &page1)
+	h.do("GET", "/api/v1/admin/locations/sf/events?limit=10&detail=true", s, nil).json(t, &page1)
 	if len(page1.Items) != 10 || page1.NextCursor == nil || page1.Items[0].When == "" {
 		t.Fatalf("page 1: %d items, next %v", len(page1.Items), page1.NextCursor)
 	}
-	h.do("GET", "/api/v1/admin/chapters/sf/events?limit=10&detail=true&cursor="+*page1.NextCursor, s, nil).json(t, &page2)
+	h.do("GET", "/api/v1/admin/locations/sf/events?limit=10&detail=true&cursor="+*page1.NextCursor, s, nil).json(t, &page2)
 	if len(page2.Items) != 4 || page2.NextCursor != nil || page2.Items[0].ID == page1.Items[9].ID {
 		t.Errorf("page 2: %d items, next %v", len(page2.Items), page2.NextCursor)
 	}
-	compact := h.do("GET", "/api/v1/admin/chapters/sf/events?limit=1&status=draft", s, nil)
+	compact := h.do("GET", "/api/v1/admin/locations/sf/events?limit=1&status=draft", s, nil)
 	if !strings.Contains(string(compact.Body), `"venueName":"Zam Zam"`) || strings.Contains(string(compact.Body), "sequence") {
 		t.Errorf("compact row: %s", compact.Body)
 	}
@@ -199,21 +199,21 @@ func TestValidation(t *testing.T) {
 		"wrong type":    {with("notes", 7), "notes"},
 	}
 	for name, c := range cases {
-		r := h.do("POST", "/api/v1/admin/chapters/sf/events", s, c.body)
+		r := h.do("POST", "/api/v1/admin/locations/sf/events", s, c.body)
 		p := r.problem(t)
 		if r.Code != 400 || p.Error.Code != "validation" || p.Error.Message == "" || p.Error.Fields[c.field] == "" {
 			t.Errorf("%s: %d %s, want 400 on field %q", name, r.Code, r.Body, c.field)
 		}
 	}
 	// An unknown field's message says which fields there are.
-	p := h.do("POST", "/api/v1/admin/chapters/sf/events", s, with("status", "published")).problem(t)
+	p := h.do("POST", "/api/v1/admin/locations/sf/events", s, with("status", "published")).problem(t)
 	if !strings.Contains(p.Error.Message, "venueId") {
 		t.Errorf("unknown field message: %q", p.Error.Message)
 	}
 	for path, want := range map[string]int{
 		"/api/v1/admin/events/not-a-uuid/publish":                           404,
 		"/api/v1/admin/events/00000000-0000-4000-8000-000000000000/explode": 404,
-		"/api/v1/admin/chapters/nowhere/events":                             404,
+		"/api/v1/admin/locations/nowhere/events":                            404,
 	} {
 		if r := h.do("POST", path, s, nil); r.Code != want {
 			t.Errorf("POST %s = %d %s", path, r.Code, r.Body)
@@ -224,7 +224,7 @@ func TestValidation(t *testing.T) {
 		t.Errorf("PUT = %d %s %q", r.Code, r.Body, r.Hdr.Get("Allow"))
 	}
 	// Nobody signed in: 401, with the envelope.
-	if r := h.do("GET", "/api/v1/admin/chapters/sf/events", "", nil); r.Code != 401 || r.problem(t).Error.Code != "unauthorized" {
+	if r := h.do("GET", "/api/v1/admin/locations/sf/events", "", nil); r.Code != 401 || r.problem(t).Error.Code != "unauthorized" {
 		t.Errorf("anonymous = %d %s", r.Code, r.Body)
 	}
 }
@@ -234,12 +234,12 @@ func TestVenues(t *testing.T) {
 	h := setup(t)
 	s := "session:" + h.adminID
 	var v admin.VenueView
-	r := h.do("POST", "/api/v1/admin/chapters/sf/venues", s, map[string]any{"name": "Zeitgeist", "address": "199 Valencia St"})
+	r := h.do("POST", "/api/v1/admin/locations/sf/venues", s, map[string]any{"name": "Zeitgeist", "address": "199 Valencia St"})
 	if r.Code != 201 {
 		t.Fatalf("create venue = %d %s", r.Code, r.Body)
 	}
 	r.json(t, &v)
-	if r := h.do("POST", "/api/v1/admin/chapters/sf/venues", s, map[string]any{"name": "Zeitgeist", "address": "199 Valencia St"}); r.Code != 409 ||
+	if r := h.do("POST", "/api/v1/admin/locations/sf/venues", s, map[string]any{"name": "Zeitgeist", "address": "199 Valencia St"}); r.Code != 409 ||
 		!strings.Contains(r.problem(t).Error.Message, v.ID) {
 		t.Errorf("duplicate venue = %d %s", r.Code, r.Body)
 	}

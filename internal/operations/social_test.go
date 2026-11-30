@@ -43,23 +43,23 @@ func TestSocialOperations(t *testing.T) {
 	connect := map[string]any{"account": inst.URL, "secret": fakeToken}
 
 	// Connections: admin's session only.
-	if r := h.do("POST", "/api/v1/admin/chapters/sf/social/mastodon", helper, connect); r.Code != 403 || !strings.Contains(string(r.Body), "admin") {
+	if r := h.do("POST", "/api/v1/admin/locations/sf/social/mastodon", helper, connect); r.Code != 403 || !strings.Contains(string(r.Body), "admin") {
 		t.Errorf("non-admin connect = %d %s", r.Code, r.Body)
 	}
 	all := h.key(h.adminID, apikeys.NewKey{Preset: apikeys.PresetAll})
-	if r := h.do("POST", "/api/v1/admin/chapters/sf/social/mastodon", all, connect); r.Code != 403 || !strings.Contains(string(r.Body), "/admin/settings") {
+	if r := h.do("POST", "/api/v1/admin/locations/sf/social/mastodon", all, connect); r.Code != 403 || !strings.Contains(string(r.Body), "/admin/settings") {
 		t.Errorf("connect with a key = %d %s", r.Code, r.Body)
 	}
-	r := h.do("POST", "/api/v1/admin/chapters/sf/social/mastodon", admin, connect)
+	r := h.do("POST", "/api/v1/admin/locations/sf/social/mastodon", admin, connect)
 	var conn social.ConnectionView
 	r.json(t, &conn)
 	if r.Code != 200 || conn.Status != "ok" || !strings.HasPrefix(conn.AccountName, "@sfbeer@") || strings.Contains(string(r.Body), fakeToken) {
 		t.Fatalf("connect = %d %s", r.Code, r.Body)
 	}
-	if r := h.do("POST", "/api/v1/admin/chapters/sf/social/mastodon/test", admin, nil); r.Code != 200 || !strings.Contains(string(r.Body), `"status":"ok"`) {
+	if r := h.do("POST", "/api/v1/admin/locations/sf/social/mastodon/test", admin, nil); r.Code != 200 || !strings.Contains(string(r.Body), `"status":"ok"`) {
 		t.Errorf("test = %d %s", r.Code, r.Body)
 	}
-	if r := h.do("PATCH", "/api/v1/admin/chapters/sf/social", admin, map[string]any{"hashtags": []string{"#SFBeer", "swiftlang"}}); r.Code != 200 ||
+	if r := h.do("PATCH", "/api/v1/admin/locations/sf/social", admin, map[string]any{"hashtags": []string{"#SFBeer", "swiftlang"}}); r.Code != 200 ||
 		!strings.Contains(string(r.Body), `"hashtags":["sfbeer","swiftlang"]`) {
 		t.Errorf("settings = %d %s", r.Code, r.Body)
 	}
@@ -72,7 +72,7 @@ func TestSocialOperations(t *testing.T) {
 	}
 
 	// Publish a new event: the announcement and reminder are planned.
-	r = h.do("POST", "/api/v1/admin/chapters/sf/events", admin, map[string]any{"date": time.Now().AddDate(0, 0, 9).Format("2006-01-02"),
+	r = h.do("POST", "/api/v1/admin/locations/sf/events", admin, map[string]any{"date": time.Now().AddDate(0, 0, 9).Format("2006-01-02"),
 		"newVenue": map[string]any{"name": "Zeitgeist", "address": "199 Valencia St"}})
 	var ev struct{ ID string }
 	r.json(t, &ev)
@@ -142,7 +142,7 @@ func TestSocialOperations(t *testing.T) {
 	}
 
 	// Disconnect, and the secret is gone from the database.
-	if r := h.do("DELETE", "/api/v1/admin/chapters/sf/social/mastodon", admin, nil); r.Code != 200 {
+	if r := h.do("DELETE", "/api/v1/admin/locations/sf/social/mastodon", admin, nil); r.Code != 200 {
 		t.Errorf("disconnect = %d %s", r.Code, r.Body)
 	}
 	var n int

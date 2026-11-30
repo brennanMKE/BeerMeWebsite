@@ -12,7 +12,7 @@ import (
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/audit"
 	"github.com/brennanMKE/BeerMeWebsite/internal/bluesky"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/mastodon"
 )
 
@@ -150,9 +150,9 @@ func (s *Service) send(ctx context.Context, c *claimed) {
 		s.finish(ctx, c, nil, permanent(problem))
 		return
 	}
-	conn, err := s.loadConnection(ctx, s.Pool, e.chapter.ID, c.network)
+	conn, err := s.loadConnection(ctx, s.Pool, e.location.ID, c.network)
 	if err == nil && conn == nil {
-		err = permanent("The chapter has no " + c.network + " account connected.")
+		err = permanent("The location has no " + c.network + " account connected.")
 	}
 	if err != nil {
 		s.finish(ctx, c, nil, err)
@@ -208,7 +208,7 @@ func hexByte(a, b byte) byte {
 
 func (s *Service) postBluesky(ctx context.Context, cl *bluesky.Client, c *claimed, e *eventInfo, pic *Picture) (*sent, error) {
 	in := bluesky.PostInput{Text: c.body, RKey: RecordKey(c.createdAt, c.key), CreatedAt: s.now(),
-		Embed: &bluesky.ExternalCard{URI: e.details.URL, Title: e.details.Title + " · " + e.chapter.Name,
+		Embed: &bluesky.ExternalCard{URI: e.details.URL, Title: e.details.Title + " · " + e.location.Name,
 			Description: e.details.Starts.Format("Monday, January 2") + ", " + clock(e.details.Starts) + " · " + e.details.Address}}
 	if pic != nil {
 		in.Image = &bluesky.Image{Data: pic.Data, MIME: pic.MIME, Alt: pic.Alt, Width: pic.Width, Height: pic.Height}
@@ -349,7 +349,7 @@ func (s *Service) picture(ctx context.Context, e *eventInfo) *Picture {
 		FROM events e LEFT JOIN venues v ON v.id = e.venue_id WHERE e.id = $1`, e.id).Scan(&photo, &banner, &venuePhoto); err != nil {
 		return nil
 	}
-	ev := chapters.Event{PhotoAsset: photo, BannerAsset: banner, Venue: &chapters.Venue{PhotoAsset: venuePhoto}}
+	ev := locations.Event{PhotoAsset: photo, BannerAsset: banner, Venue: &locations.Venue{PhotoAsset: venuePhoto}}
 	id := ev.Photo()
 	if ev.PhotoAsset == nil && ev.BannerAsset != nil {
 		id = ev.BannerAsset

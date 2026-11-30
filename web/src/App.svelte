@@ -2,7 +2,7 @@
   import { fetchData, inlineData } from './lib/data';
   import type { PageData } from './lib/types';
   import Home from './views/Home.svelte';
-  import ChapterView from './views/Chapter.svelte';
+  import LocationView from './views/Location.svelte';
   import NotFound from './views/NotFound.svelte';
 
   const initial = inlineData();
@@ -19,8 +19,8 @@
 
 {#if data?.view === 'home'}
   <Home home={data.home} />
-{:else if data?.view === 'chapter'}
-  <ChapterView page={data.page} />
+{:else if data?.view === 'location'}
+  <LocationView page={data.page} />
 {:else if data?.view === 'admin'}
   {#await import('./views/Admin.svelte') then Admin}
     <Admin.default me={data.me} />

@@ -1,6 +1,6 @@
-// Package chapters is the domain of chapters, venues and events, and their
+// Package locations is the domain of locations, venues and events, and their
 // PostgreSQL store.
-package chapters
+package locations
 
 import (
 	"sort"
@@ -14,12 +14,12 @@ const (
 	Cancelled = "cancelled"
 )
 
-// Chapter is one city's social, served at /{slug}/.
-type Chapter struct {
+// Location is one city's social, served at /{slug}/.
+type Location struct {
 	ID            string
 	Slug          string
 	Name          string // "SF Beer"
-	Location      string // "San Francisco"
+	City          string // "San Francisco"
 	Description   string
 	TimeZone      string
 	DefaultStart  string // "18:00"
@@ -37,8 +37,8 @@ type Chapter struct {
 	UpdatedAt     time.Time
 }
 
-// Loc is the chapter's time zone, UTC if it does not load.
-func (c *Chapter) Loc() *time.Location {
+// Loc is the location's time zone, UTC if it does not load.
+func (c *Location) Loc() *time.Location {
 	if l, err := time.LoadLocation(c.TimeZone); err == nil {
 		return l
 	}
@@ -48,7 +48,7 @@ func (c *Chapter) Loc() *time.Location {
 // Venue is a bar that hosts events; venues are reused across events.
 type Venue struct {
 	ID         string
-	ChapterID  string
+	LocationID string
 	Name       string
 	Address    string
 	YelpURL    string
@@ -59,7 +59,7 @@ type Venue struct {
 // Event is one night at one venue.
 type Event struct {
 	ID          string
-	ChapterID   string
+	LocationID  string
 	Title       string
 	StartsAt    time.Time
 	EndsAt      time.Time
@@ -101,10 +101,10 @@ func (e *Event) Photo() *string {
 	return nil
 }
 
-// Listing is a chapter's public events, split around now.
+// Listing is a location's public events, split around now.
 type Listing struct {
 	Upcoming []*Event // soonest first
-	Past     []*Event // newest first, at most the chapter's past limit
+	Past     []*Event // newest first, at most the location's past limit
 }
 
 // Split orders events for display: an event is upcoming until it ends.
@@ -132,7 +132,7 @@ func (l Listing) All() []*Event {
 	return append(append(out, l.Upcoming...), l.Past...)
 }
 
-// Featured is the event a chapter page leads with: the next one that is
+// Featured is the event a location page leads with: the next one that is
 // still on, else the most recent past one. Nil when there are none.
 func (l Listing) Featured() *Event {
 	for _, e := range l.Upcoming {
@@ -158,8 +158,8 @@ func (l Listing) Next() *Event {
 	return nil
 }
 
-// LastUpdated is the latest UpdatedAt among the chapter and its events.
-func LastUpdated(c *Chapter, events []*Event) time.Time {
+// LastUpdated is the latest UpdatedAt among the location and its events.
+func LastUpdated(c *Location, events []*Event) time.Time {
 	t := c.UpdatedAt
 	for _, e := range events {
 		if e.UpdatedAt.After(t) {

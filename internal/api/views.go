@@ -1,4 +1,4 @@
-// Package api builds the public JSON views of chapters and events, served
+// Package api builds the public JSON views of locations and events, served
 // at /api/… and inlined into the SPA's first page load.
 package api
 
@@ -7,13 +7,13 @@ import (
 	"time"
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/feeds"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 )
 
 // Site reads public views from the store.
 type Site struct {
-	Store   *chapters.Store
+	Store   *locations.Store
 	BaseURL string
 	Now     func() time.Time
 }
@@ -35,7 +35,7 @@ type Venue struct {
 }
 
 // Event is a public event with display strings already formatted in the
-// chapter's time zone.
+// location's time zone.
 type Event struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
@@ -53,7 +53,7 @@ type Event struct {
 	Notes     string `json:"notes,omitempty"`
 }
 
-// Feeds are a chapter's subscription URLs.
+// Feeds are a location's subscription URLs.
 type Feeds struct {
 	ICal   string `json:"ical"`
 	Webcal string `json:"webcal"`
@@ -61,11 +61,11 @@ type Feeds struct {
 	Atom   string `json:"atom"`
 }
 
-// Chapter is a public chapter.
-type Chapter struct {
+// Location is a public location.
+type Location struct {
 	Slug        string `json:"slug"`
 	Name        string `json:"name"`
-	Location    string `json:"location"`
+	City        string `json:"city"`
 	Description string `json:"description"`
 	TimeZone    string `json:"timeZone"`
 	URL         string `json:"url"`
@@ -76,53 +76,53 @@ type Chapter struct {
 	Feeds       Feeds  `json:"feeds"`
 }
 
-// ChapterPage is everything /{slug}/ shows.
-type ChapterPage struct {
-	Chapter  Chapter  `json:"chapter"`
+// LocationPage is everything /{slug}/ shows.
+type LocationPage struct {
+	Location Location `json:"location"`
 	Featured *Event   `json:"featured"` // leads the page: next event, else the latest
 	Next     *Event   `json:"next"`     // next event still on, if any
 	Upcoming []*Event `json:"upcoming"`
 	Past     []*Event `json:"past"`
 
 	// For server rendering; not sent.
-	Model   *chapters.Chapter `json:"-"`
-	Listing chapters.Listing  `json:"-"`
-	Events  []*chapters.Event `json:"-"`
-	Updated time.Time         `json:"-"`
+	Model   *locations.Location `json:"-"`
+	Listing locations.Listing   `json:"-"`
+	Events  []*locations.Event  `json:"-"`
+	Updated time.Time           `json:"-"`
 
 	site *Site
-	imgs map[string]*chapters.Asset
+	imgs map[string]*locations.Asset
 }
 
 // Event is the public view of any of the page's events, past the
 // listing's limit too, or nil when id is not one of them.
-func (p *ChapterPage) Event(id string) *Event {
+func (p *LocationPage) Event(id string) *Event {
 	for _, e := range p.Events {
 		if e.ID == id {
-			return p.site.event(feeds.Input{BaseURL: p.site.BaseURL, Chapter: p.Model, Listing: p.Listing}, e, p.imgs)
+			return p.site.event(feeds.Input{BaseURL: p.site.BaseURL, Location: p.Model, Listing: p.Listing}, e, p.imgs)
 		}
 	}
 	return nil
 }
 
-// Tile is one chapter on the home page.
+// Tile is one location on the home page.
 type Tile struct {
-	Slug     string `json:"slug"`
-	Name     string `json:"name"`
-	Location string `json:"location"`
-	URL      string `json:"url"`
-	Image    *Image `json:"image,omitempty"`   // the featured event's photo
-	Profile  *Image `json:"profile,omitempty"` // the chapter's profile image
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	City    string `json:"city"`
+	URL     string `json:"url"`
+	Image   *Image `json:"image,omitempty"`   // the featured event's photo
+	Profile *Image `json:"profile,omitempty"` // the location's profile image
 }
 
 // Home is everything / shows.
 type Home struct {
-	Chapters []Tile `json:"chapters"`
+	Locations []Tile `json:"locations"`
 }
 
-// Page loads a chapter's page.
-func (s *Site) Page(ctx context.Context, slug string) (*ChapterPage, error) {
-	c, err := s.Store.ChapterBySlug(ctx, slug)
+// Page loads a location's page.
+func (s *Site) Page(ctx context.Context, slug string) (*LocationPage, error) {
+	c, err := s.Store.LocationBySlug(ctx, slug)
 	if err != nil {
 		return nil, err
 	}
@@ -130,14 +130,14 @@ func (s *Site) Page(ctx context.Context, slug string) (*ChapterPage, error) {
 	if err != nil {
 		return nil, err
 	}
-	listing := chapters.Split(events, s.Now(), c.PastLimit)
+	listing := locations.Split(events, s.Now(), c.PastLimit)
 	imgs, err := s.images(ctx, c, events)
 	if err != nil {
 		return nil, err
 	}
-	in := feeds.Input{BaseURL: s.BaseURL, Chapter: c, Listing: listing}
-	p := &ChapterPage{Chapter: s.chapter(c, imgs), Upcoming: []*Event{}, Past: []*Event{},
-		Model: c, Listing: listing, Events: events, Updated: chapters.LastUpdated(c, events), site: s, imgs: imgs}
+	in := feeds.Input{BaseURL: s.BaseURL, Location: c, Listing: listing}
+	p := &LocationPage{Location: s.location(c, imgs), Upcoming: []*Event{}, Past: []*Event{},
+		Model: c, Listing: listing, Events: events, Updated: locations.LastUpdated(c, events), site: s, imgs: imgs}
 	views := map[string]*Event{}
 	for _, e := range listing.All() {
 		views[e.ID] = s.event(in, e, imgs)
@@ -157,34 +157,34 @@ func (s *Site) Page(ctx context.Context, slug string) (*ChapterPage, error) {
 	return p, nil
 }
 
-// Home loads the chapter tiles.
+// Home loads the location tiles.
 func (s *Site) Home(ctx context.Context) (*Home, error) {
-	cs, err := s.Store.Chapters(ctx)
+	cs, err := s.Store.Locations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	h := &Home{Chapters: []Tile{}}
+	h := &Home{Locations: []Tile{}}
 	for _, c := range cs {
 		p, err := s.Page(ctx, c.Slug)
 		if err != nil {
 			return nil, err
 		}
-		t := Tile{Slug: c.Slug, Name: c.Name, Location: c.Location, URL: "/" + c.Slug + "/",
-			Profile: p.Chapter.Profile}
+		t := Tile{Slug: c.Slug, Name: c.Name, City: c.City, URL: "/" + c.Slug + "/",
+			Profile: p.Location.Profile}
 		if p.Featured != nil && p.Featured.Photo != nil {
 			t.Image = p.Featured.Photo
 		} else {
-			t.Image = p.Chapter.Banner
+			t.Image = p.Location.Banner
 		}
-		h.Chapters = append(h.Chapters, t)
+		h.Locations = append(h.Locations, t)
 	}
 	return h, nil
 }
 
 // HeroImages are the banner and round profile picture at the top of a
-// chapter page: the featured event's, falling back to the chapter's.
-func (p *ChapterPage) HeroImages() (banner, profile *Image) {
-	banner, profile = p.Chapter.Banner, p.Chapter.Profile
+// location page: the featured event's, falling back to the location's.
+func (p *LocationPage) HeroImages() (banner, profile *Image) {
+	banner, profile = p.Location.Banner, p.Location.Profile
 	if f := p.Featured; f != nil {
 		if f.Banner != nil {
 			banner = f.Banner
@@ -196,7 +196,7 @@ func (p *ChapterPage) HeroImages() (banner, profile *Image) {
 	return banner, profile
 }
 
-func (s *Site) images(ctx context.Context, c *chapters.Chapter, events []*chapters.Event) (map[string]*chapters.Asset, error) {
+func (s *Site) images(ctx context.Context, c *locations.Location, events []*locations.Event) (map[string]*locations.Asset, error) {
 	var ids []string
 	add := func(id *string) {
 		if id != nil {
@@ -212,7 +212,7 @@ func (s *Site) images(ctx context.Context, c *chapters.Chapter, events []*chapte
 	return s.Store.Assets(ctx, ids)
 }
 
-func image(id *string, imgs map[string]*chapters.Asset) *Image {
+func image(id *string, imgs map[string]*locations.Asset) *Image {
 	if id == nil {
 		return nil
 	}
@@ -224,10 +224,10 @@ func image(id *string, imgs map[string]*chapters.Asset) *Image {
 		Banner: assets.URL(id, "banner"), Alt: a.AltText}
 }
 
-func (s *Site) chapter(c *chapters.Chapter, imgs map[string]*chapters.Asset) Chapter {
-	in := feeds.Input{BaseURL: s.BaseURL, Chapter: c}
-	out := Chapter{Slug: c.Slug, Name: c.Name, Location: c.Location, Description: c.Description,
-		TimeZone: c.TimeZone, URL: in.ChapterURL(), Mastodon: c.MastodonURL,
+func (s *Site) location(c *locations.Location, imgs map[string]*locations.Asset) Location {
+	in := feeds.Input{BaseURL: s.BaseURL, Location: c}
+	out := Location{Slug: c.Slug, Name: c.Name, City: c.City, Description: c.Description,
+		TimeZone: c.TimeZone, URL: in.LocationURL(), Mastodon: c.MastodonURL,
 		Profile: image(c.ProfileAsset, imgs), Banner: image(c.BannerAsset, imgs),
 		Feeds: Feeds{ICal: in.FeedURL("ical"), Webcal: webcal(in.FeedURL("ical")),
 			RSS: in.FeedURL("rss"), Atom: in.FeedURL("atom")}}
@@ -246,14 +246,14 @@ func webcal(u string) string {
 	return u
 }
 
-func (s *Site) event(in feeds.Input, e *chapters.Event, imgs map[string]*chapters.Asset) *Event {
-	loc := in.Chapter.Loc()
+func (s *Site) event(in feeds.Input, e *locations.Event, imgs map[string]*locations.Asset) *Event {
+	loc := in.Location.Loc()
 	st, en := e.StartsAt.In(loc), e.EndsAt.In(loc)
 	v := &Event{ID: e.ID, Title: e.Title, Status: e.Status,
 		StartsAt: st.Format(time.RFC3339), EndsAt: en.Format(time.RFC3339),
 		When: feeds.ShortWhen(e.StartsAt, loc), Date: st.Format("Monday, January 2, 2006"),
 		TimeRange: timeRange(st, en), Banner: image(e.Banner(), imgs), Photo: image(e.Photo(), imgs),
-		ICS: "/" + in.Chapter.Slug + "/events/" + e.ID + ".ics", Notes: e.Notes, Luma: e.LumaURL}
+		ICS: "/" + in.Location.Slug + "/events/" + e.ID + ".ics", Notes: e.Notes, Luma: e.LumaURL}
 	if e.Venue != nil {
 		v.Venue = &Venue{Name: e.Venue.Name, Address: e.Venue.Address, Yelp: e.Venue.YelpURL, Map: feeds.MapURL(e)}
 	}

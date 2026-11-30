@@ -35,10 +35,10 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/config"
 	"github.com/brennanMKE/BeerMeWebsite/internal/db"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/mcpserver"
 	"github.com/brennanMKE/BeerMeWebsite/internal/operations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/social"
@@ -70,13 +70,13 @@ func run(log *slog.Logger, args []string) error {
 	if err := db.Migrate(ctx, pool, log); err != nil {
 		return err
 	}
-	store := &chapters.Store{Pool: pool}
+	store := &locations.Store{Pool: pool}
 	prov, err := provider(ctx, cfg)
 	if err != nil {
 		return err
 	}
 	as := &assets.Service{Provider: prov, Template: bucket.Baseline(cfg.BaseURL), Prefix: cfg.BucketPrefix,
-		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: store, Pool: pool}
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Locations: store, Pool: pool}
 
 	cmd := ""
 	if len(args) > 0 {
@@ -101,7 +101,7 @@ func run(log *slog.Logger, args []string) error {
 		if err := legacy.AttachImage(ctx, pool, as, args[1], args[2], args[3], args[4], alt); err != nil {
 			return err
 		}
-		log.Info("image attached", "chapter", args[1], "date", args[2], "role", args[3], "file", args[4])
+		log.Info("image attached", "location", args[1], "date", args[2], "role", args[3], "file", args[4])
 		return nil
 	case "copy-storage":
 		if len(args) != 2 {

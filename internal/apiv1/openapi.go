@@ -13,10 +13,10 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/apierr"
 )
 
-const openAPIDescription = "The Beer Beer Beer Me API: chapters (SF Beer is \"sf\") and their monthly events. " +
+const openAPIDescription = "The Beer Beer Beer Me API: locations (SF Beer is \"sf\") and their monthly events. " +
 	"Operations outside /api/v1/admin/ are public, read-only, need no key, allow any origin and are rate-limited per IP. " +
 	"/api/v1/admin/ operations need an API key (`Authorization: Bearer bm_…`, made at /admin/keys) whose scopes allow them, or the admin site's browser session. " +
-	"Times are in the chapter's time zone (America/Los_Angeles for sf): dates YYYY-MM-DD, times HH:MM, instants RFC 3339 with an offset. " +
+	"Times are in the location's time zone (America/Los_Angeles for sf): dates YYYY-MM-DD, times HH:MM, instants RFC 3339 with an offset. " +
 	"Lists take limit (1-200, default 20) and cursor, and return {\"items\":[…],\"nextCursor\":…}. " +
 	"Every error is {\"error\":{\"code\",\"message\",\"fields\"}}; the message says how to fix the call. " +
 	"The same operations are MCP tools: public ones at /mcp, admin ones at /admin/mcp."

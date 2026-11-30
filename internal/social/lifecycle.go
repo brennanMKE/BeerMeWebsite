@@ -9,7 +9,7 @@ import (
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/apierr"
 	"github.com/brennanMKE/BeerMeWebsite/internal/audit"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 )
 
 // Event actions EventChanged hears about (internal/admin's transitions,
@@ -25,7 +25,7 @@ const (
 // eventInfo is an event as its posts need it.
 type eventInfo struct {
 	id, status string
-	chapter    *chapters.Chapter
+	location   *locations.Location
 	details    Details
 	startsAt   time.Time
 	endsAt     time.Time
@@ -36,18 +36,18 @@ func (s *Service) loadEvent(ctx context.Context, q querier, id string) (*eventIn
 	var slug string
 	var venue, address *string
 	err := q.QueryRow(ctx, `SELECT e.id, e.status, e.title, e.starts_at, e.ends_at, v.name, v.address, c.slug
-		FROM events e JOIN chapters c ON c.id = e.chapter_id LEFT JOIN venues v ON v.id = e.venue_id
+		FROM events e JOIN locations c ON c.id = e.location_id LEFT JOIN venues v ON v.id = e.venue_id
 		WHERE e.id = $1`, id).Scan(&e.id, &e.status, &e.details.Title, &e.startsAt, &e.endsAt, &venue, &address, &slug)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apierr.NotFound("event", "list_events_admin lists a chapter's events with their ids")
+		return nil, apierr.NotFound("event", "list_events_admin lists a location's events with their ids")
 	}
 	if err != nil {
 		return nil, err
 	}
-	if e.chapter, err = s.Store.ChapterBySlug(ctx, slug); err != nil {
+	if e.location, err = s.Store.LocationBySlug(ctx, slug); err != nil {
 		return nil, err
 	}
-	loc := e.chapter.Loc()
+	loc := e.location.Loc()
 	if venue != nil {
 		e.details.Venue = *venue
 	}
@@ -55,15 +55,15 @@ func (s *Service) loadEvent(ctx context.Context, q querier, id string) (*eventIn
 		e.details.Address = *address
 	}
 	e.details.Starts, e.details.Ends = e.startsAt.In(loc), e.endsAt.In(loc)
-	e.details.URL = s.BaseURL + "/" + e.chapter.Slug + "/#event-" + e.id
+	e.details.URL = s.BaseURL + "/" + e.location.Slug + "/#event-" + e.id
 	return &e, nil
 }
 
-func (s *Service) connectedNetworks(ctx context.Context, tx pgx.Tx, chapterID string) ([]string, error) {
+func (s *Service) connectedNetworks(ctx context.Context, tx pgx.Tx, locationID string) ([]string, error) {
 	if !s.Enabled() {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT network FROM social_connections WHERE chapter_id = $1`, chapterID)
+	rows, err := tx.Query(ctx, `SELECT network FROM social_connections WHERE location_id = $1`, locationID)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (s *Service) connectedNetworks(ctx context.Context, tx pgx.Tx, chapterID st
 // EventChanged keeps an event's posts in step with what just happened to
 // it, inside the same transaction (internal/admin calls it):
 //
-//   - publish: an announcement per connected network after the chapter's
+//   - publish: an announcement per connected network after the location's
 //     grace period, and a reminder at the reminder time on the day;
 //   - unpublish: posts not yet sent are cancelled;
 //   - cancel: where the announcement went out, a cancellation post;
@@ -103,11 +103,11 @@ func (s *Service) EventChanged(ctx context.Context, tx pgx.Tx, eventID, action s
 	case ActUnpublish:
 		return cancelPending(ctx, tx, e.id, nil, "The event was unpublished.")
 	case ActCancel:
-		nets, err := s.connectedNetworks(ctx, tx, e.chapter.ID)
+		nets, err := s.connectedNetworks(ctx, tx, e.location.ID)
 		if err != nil {
 			return err
 		}
-		set, err := loadSettings(ctx, tx, e.chapter)
+		set, err := loadSettings(ctx, tx, e.location)
 		if err != nil {
 			return err
 		}
@@ -146,11 +146,11 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, e *eventInfo) error {
 	if !e.endsAt.After(now) {
 		return nil // a past night is not announced
 	}
-	nets, err := s.connectedNetworks(ctx, tx, e.chapter.ID)
+	nets, err := s.connectedNetworks(ctx, tx, e.location.ID)
 	if err != nil || len(nets) == 0 {
 		return err
 	}
-	set, err := loadSettings(ctx, tx, e.chapter)
+	set, err := loadSettings(ctx, tx, e.location)
 	if err != nil {
 		return err
 	}
@@ -186,7 +186,7 @@ func reminderTime(e *eventInfo, set settings) (time.Time, bool) {
 func (s *Service) insert(ctx context.Context, tx pgx.Tx, e *eventInfo, set settings, kind, network string, at time.Time) error {
 	d := e.details
 	d.Hashtags = set.hashtags
-	body := Render(set.template(kind, e.chapter.Name), d)
+	body := Render(set.template(kind, e.location.Name), d)
 	state, problem := StateScheduled, CheckBody(network, body)
 	if set.reviewFirst || problem != "" {
 		state = StateDraft
@@ -214,10 +214,10 @@ func cancelPending(ctx context.Context, tx pgx.Tx, eventID string, kinds []strin
 // reminder moved to the new day); an edited or sent one is marked stale,
 // and nothing is posted again.
 func (s *Service) refresh(ctx context.Context, tx pgx.Tx, e *eventInfo) error {
-	if e.status == chapters.Draft {
+	if e.status == locations.Draft {
 		return nil
 	}
-	set, err := loadSettings(ctx, tx, e.chapter)
+	set, err := loadSettings(ctx, tx, e.location)
 	if err != nil {
 		return err
 	}
@@ -248,7 +248,7 @@ func (s *Service) refresh(ctx context.Context, tx pgx.Tx, e *eventInfo) error {
 			}
 			continue
 		}
-		body := Render(set.template(r.kind, e.chapter.Name), d)
+		body := Render(set.template(r.kind, e.location.Name), d)
 		problem := CheckBody(r.network, body)
 		if _, err := tx.Exec(ctx, `UPDATE social_posts SET body = $2, source = $3, stale = false, updated_at = now(),
 				last_error = CASE WHEN $4 <> '' THEN $4 ELSE last_error END,
@@ -319,7 +319,7 @@ func errPostNotFound() error {
 // ListPosts is an event's posts: by kind, then network, newest first.
 func (s *Service) ListPosts(ctx context.Context, eventID string) ([]PostView, error) {
 	if !isUUID(eventID) {
-		return nil, apierr.NotFound("event", "list_events_admin lists a chapter's events with their ids")
+		return nil, apierr.NotFound("event", "list_events_admin lists a location's events with their ids")
 	}
 	if _, err := s.loadEvent(ctx, s.Pool, eventID); err != nil {
 		return nil, err
@@ -469,12 +469,12 @@ func (s *Service) SendPost(ctx context.Context, id string) (PostView, error) {
 			return nil, apierr.Conflict("A %s post goes only while the event is %s; it is %s.", p.Kind, want, e.status)
 		}
 		var connected bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM social_connections WHERE chapter_id = $1 AND network = $2)`,
-			e.chapter.ID, p.Network).Scan(&connected); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM social_connections WHERE location_id = $1 AND network = $2)`,
+			e.location.ID, p.Network).Scan(&connected); err != nil {
 			return nil, err
 		}
 		if !connected || !s.Enabled() {
-			return nil, apierr.Conflict("The chapter has no %s account connected. An admin connects it in Settings.", p.Network)
+			return nil, apierr.Conflict("The location has no %s account connected. An admin connects it in Settings.", p.Network)
 		}
 		_, err = tx.Exec(ctx, `UPDATE social_posts SET state = 'scheduled', scheduled_at = now(), next_attempt_at = now(),
 			attempts = CASE WHEN state = 'failed' THEN 0 ELSE attempts END, last_error = '', updated_at = now() WHERE id = $1`, id)
@@ -499,7 +499,7 @@ func (s *Service) SkipPost(ctx context.Context, id string) (PostView, error) {
 // wantStatus is the event status a kind of post is sent under.
 func wantStatus(kind string) string {
 	if kind == Cancelled {
-		return chapters.Cancelled
+		return locations.Cancelled
 	}
-	return chapters.Published
+	return locations.Published
 }

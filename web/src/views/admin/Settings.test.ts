@@ -50,7 +50,7 @@ describe('Settings', () => {
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
       const c = { url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined };
       calls.push(c);
-      if (url === '/api/v1/admin/chapters/sf/social/bluesky' && c.method === 'POST') {
+      if (url === '/api/v1/admin/locations/sf/social/bluesky' && c.method === 'POST') {
         if (c.body.secret === 'wrong') {
           return respond({ network: 'bluesky', connected: true, account: c.body.account, status: 'error',
             lastError: 'Bluesky refused the handle or app password. Check both, or make a new app password.' });
@@ -60,10 +60,10 @@ describe('Settings', () => {
       if (url.endsWith('/social/bluesky/test')) return respond({ network: 'bluesky', connected: true, account: 'sf.beerbeerbeer.me', status: 'ok', accountName: '@sf.beerbeerbeer.me' });
       if (url.endsWith('/social/bluesky') && c.method === 'DELETE') return respond({ network: 'bluesky', connected: false });
       if (url === '/api/v1/admin/social/paused') return respond({ ...status, paused: c.body.paused, pausedBy: c.body.paused ? 'settings' : undefined });
-      if (url === '/api/v1/admin/chapters/sf/social' && c.method === 'PATCH') {
+      if (url === '/api/v1/admin/locations/sf/social' && c.method === 'PATCH') {
         return respond(statusOf({ settings: { ...status.settings!, hashtags: c.body.hashtags, templates: { ...defaults, ...c.body.templates } } }));
       }
-      if (url === '/api/v1/admin/chapters/sf/social') return respond(status);
+      if (url === '/api/v1/admin/locations/sf/social') return respond(status);
       return respond({ error: { code: 'internal', message: 'unexpected ' + url } }, 500);
     });
     document.body.innerHTML = '';
@@ -112,7 +112,7 @@ describe('Settings', () => {
     button('Save and test', form).click();
     await settle();
     expect(calls.find((c) => c.method === 'POST')).toEqual({
-      url: '/api/v1/admin/chapters/sf/social/bluesky', method: 'POST', body: { account: 'sf.beerbeerbeer.me', secret: 'abcd-efgh-ijkl-mnop' },
+      url: '/api/v1/admin/locations/sf/social/bluesky', method: 'POST', body: { account: 'sf.beerbeerbeer.me', secret: 'abcd-efgh-ijkl-mnop' },
     });
     expect(form.textContent).toContain('Connected as @sf.beerbeerbeer.me.');
     expect($<HTMLInputElement>('#bluesky-secret').value).toBe('');
@@ -122,14 +122,14 @@ describe('Settings', () => {
 
     button('Test connection', form).click();
     await settle();
-    expect(calls.at(-1)!.url).toBe('/api/v1/admin/chapters/sf/social/bluesky/test');
+    expect(calls.at(-1)!.url).toBe('/api/v1/admin/locations/sf/social/bluesky/test');
 
     button('Disconnect', form).click();
     await settle();
     expect(dialog.current?.title).toBe('Disconnect Bluesky?');
     answer(true);
     await settle();
-    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: '/api/v1/admin/chapters/sf/social/bluesky' });
+    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: '/api/v1/admin/locations/sf/social/bluesky' });
     expect(form.textContent).toContain('Not connected.');
   });
 

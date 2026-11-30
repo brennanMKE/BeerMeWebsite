@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, endsNextDay, formErrors, formFrom, formProblem, isDirty, venueErrors, type ChapterInfo } from './adminApi';
+import { api, ApiError, endsNextDay, formErrors, formFrom, formProblem, isDirty, venueErrors, type LocationInfo } from './adminApi';
 
-const chapter: ChapterInfo = {
+const sfLocation: LocationInfo = {
   id: 'c', slug: 'sf', name: 'SF Beer', timeZone: 'America/Los_Angeles', defaultStart: '18:00', defaultEnd: '20:00', url: '',
 };
 
 describe('form', () => {
-  it('starts a new event at the chapter default times', () => {
-    const f = formFrom(null, chapter);
+  it('starts a new event at the location default times', () => {
+    const f = formFrom(null, sfLocation);
     expect([f.start, f.end, f.date]).toEqual(['18:00', '20:00', '']);
   });
   it('explains what is missing', () => {
-    const f = formFrom(null, chapter);
+    const f = formFrom(null, sfLocation);
     expect(formProblem(f)).toBe('Choose a venue, or add a new one.');
     f.venueId = 'v';
     expect(formProblem(f)).toBe('Choose a date.');
@@ -25,7 +25,7 @@ describe('form', () => {
     expect(formProblem(f)).toBe('The new venue needs a name.');
   });
   it('names every field with a problem', () => {
-    const f = formFrom(null, chapter);
+    const f = formFrom(null, sfLocation);
     f.start = '';
     f.lumaUrl = 'http://luma.com/x';
     f.notes = 'x'.repeat(2001);
@@ -38,7 +38,7 @@ describe('form', () => {
     expect(venueErrors({ name: '', address: '', yelp: '', map: '' })['venue.name']).toBe('The venue needs a name.');
   });
   it('lets a night run past midnight, up to 12 hours', () => {
-    const f = { ...formFrom(null, chapter), venueId: 'v', date: '2026-12-08', start: '21:00', end: '01:00' };
+    const f = { ...formFrom(null, sfLocation), venueId: 'v', date: '2026-12-08', start: '21:00', end: '01:00' };
     expect(endsNextDay(f.start, f.end)).toBe(true);
     expect(formErrors(f)).toEqual({});
     f.start = '06:00';
@@ -48,8 +48,8 @@ describe('form', () => {
     expect(formErrors(f).end).toBeDefined();
   });
   it('knows when the form has unsaved changes', () => {
-    const saved = formFrom(null, chapter);
-    const f = formFrom(null, chapter);
+    const saved = formFrom(null, sfLocation);
+    const f = formFrom(null, sfLocation);
     expect(isDirty(f, saved)).toBe(false);
     f.notes = 'Back patio';
     expect(isDirty(f, saved)).toBe(true);
@@ -64,7 +64,7 @@ describe('api', () => {
   it('carries the field a refusal is about', async () => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve(new Response(JSON.stringify({ error: { code: 'validation', message: 'Give an end time.', fields: { end: 'Give an end time.' } } }), { status: 400 })));
-    const err = await api.update('e1', formFrom(null, chapter)).catch((e) => e);
+    const err = await api.update('e1', formFrom(null, sfLocation)).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect([err.message, err.field, err.status]).toEqual(['Give an end time.', 'end', 400]);
   });
@@ -86,8 +86,8 @@ describe('api', () => {
     });
     expect((await api.events('sf')).map((e) => e.id)).toEqual(['a', 'b']);
     expect(urls).toEqual([
-      '/api/v1/admin/chapters/sf/events?detail=true&limit=200',
-      '/api/v1/admin/chapters/sf/events?detail=true&limit=200&cursor=c1',
+      '/api/v1/admin/locations/sf/events?detail=true&limit=200',
+      '/api/v1/admin/locations/sf/events?detail=true&limit=200&cursor=c1',
     ]);
   });
   it('clears an image with an empty id, since a missing one means no change', async () => {
@@ -96,7 +96,7 @@ describe('api', () => {
       sent = JSON.parse(String(init?.body));
       return Promise.resolve(new Response('{}', { status: 200 }));
     });
-    await api.update('e1', { ...formFrom(null, chapter), bannerId: null, photoId: 'p1' });
+    await api.update('e1', { ...formFrom(null, sfLocation), bannerId: null, photoId: 'p1' });
     expect([sent.bannerId, sent.photoId]).toEqual(['', 'p1']);
   });
   it('says so when the server cannot be reached', async () => {

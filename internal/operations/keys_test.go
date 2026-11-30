@@ -49,10 +49,10 @@ func TestAPIKeysOverREST(t *testing.T) {
 
 	// The key reads, but a read-only key cannot write.
 	key := made.Secret
-	if r := h.do("GET", "/api/v1/admin/chapters/sf/events", key, nil); r.Code != 200 {
+	if r := h.do("GET", "/api/v1/admin/locations/sf/events", key, nil); r.Code != 200 {
 		t.Errorf("read with key = %d %s", r.Code, r.Body)
 	}
-	r = h.do("POST", "/api/v1/admin/chapters/sf/events", key, map[string]any{"date": "2026-12-08"})
+	r = h.do("POST", "/api/v1/admin/locations/sf/events", key, map[string]any{"date": "2026-12-08"})
 	if r.Code != 403 || !strings.Contains(r.problem(t).Error.Message, "events:write") {
 		t.Errorf("write with read-only key = %d %s", r.Code, r.Body)
 	}

@@ -1,7 +1,7 @@
-// Package social posts each event to the chapter's Bluesky and Mastodon
+// Package social posts each event to the location's Bluesky and Mastodon
 // accounts (PRD §5.4, docs/social-posts.md).
 //
-// Connections are saved per chapter with their credentials sealed
+// Connections are saved per location with their credentials sealed
 // (seal.go); the credentials are write-only. Publishing, cancelling,
 // unpublishing and editing an event write social_posts rows in the same
 // transaction (lifecycle.go, called by internal/admin through its Hooks).
@@ -27,14 +27,14 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/audit"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
 	"github.com/brennanMKE/BeerMeWebsite/internal/bluesky"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/mastodon"
 )
 
 // Service runs social posting.
 type Service struct {
 	Pool    *pgxpool.Pool
-	Store   *chapters.Store
+	Store   *locations.Store
 	BaseURL string
 	Sealer  *Sealer // nil: ENCRYPTION_KEY is unset and connections are off
 	DryRun  bool    // SOCIAL_DRY_RUN: record what would be sent, call no network
@@ -132,7 +132,7 @@ func (s *Service) SetPaused(ctx context.Context, paused bool) (StatusView, error
 
 // ---- views
 
-// ConnectionView is one network's account for a chapter. It never holds
+// ConnectionView is one network's account for a location. It never holds
 // the credentials.
 type ConnectionView struct {
 	Network       string     `json:"network"`
@@ -146,7 +146,7 @@ type ConnectionView struct {
 	UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
 }
 
-// SettingsView is a chapter's post settings.
+// SettingsView is a location's post settings.
 type SettingsView struct {
 	Templates            map[string]string `json:"templates" jsonschema:"by kind: announce, reminder, cancelled"`
 	Defaults             map[string]string `json:"defaults" jsonschema:"the built-in template for each kind"`
@@ -157,7 +157,7 @@ type SettingsView struct {
 	Placeholders         []string          `json:"placeholders"`
 }
 
-// StatusView is whether and where a chapter posts.
+// StatusView is whether and where a location posts.
 type StatusView struct {
 	Enabled     bool             `json:"enabled" jsonschema:"false when ENCRYPTION_KEY is unset: no connections"`
 	DryRun      bool             `json:"dryRun" jsonschema:"SOCIAL_DRY_RUN: posts are recorded, not sent"`
@@ -167,24 +167,24 @@ type StatusView struct {
 	Settings    *SettingsView    `json:"settings,omitempty"`
 }
 
-func (s *Service) chapter(ctx context.Context, slug string) (*chapters.Chapter, error) {
-	c, err := s.Store.ChapterBySlug(ctx, slug)
-	if errors.Is(err, chapters.ErrNotFound) {
-		return nil, apierr.NotFound("chapter "+slug, "list_chapters gives the slugs (\"sf\" is San Francisco)")
+func (s *Service) location(ctx context.Context, slug string) (*locations.Location, error) {
+	c, err := s.Store.LocationBySlug(ctx, slug)
+	if errors.Is(err, locations.ErrNotFound) {
+		return nil, apierr.NotFound("location "+slug, "list_locations gives the slugs (\"sf\" is San Francisco)")
 	}
 	return c, err
 }
 
-// Status is a chapter's connections (no secrets), settings and the switches.
+// Status is a location's connections (no secrets), settings and the switches.
 func (s *Service) Status(ctx context.Context, slug string) (StatusView, error) {
-	c, err := s.chapter(ctx, slug)
+	c, err := s.location(ctx, slug)
 	if err != nil {
 		return StatusView{}, err
 	}
 	return s.status(ctx, c)
 }
 
-func (s *Service) status(ctx context.Context, c *chapters.Chapter) (StatusView, error) {
+func (s *Service) status(ctx context.Context, c *locations.Location) (StatusView, error) {
 	paused, by, err := s.Paused(ctx)
 	if err != nil {
 		return StatusView{}, err
@@ -204,13 +204,13 @@ func (s *Service) status(ctx context.Context, c *chapters.Chapter) (StatusView, 
 	return v, nil
 }
 
-func (s *Service) connections(ctx context.Context, chapterID string) ([]ConnectionView, error) {
+func (s *Service) connections(ctx context.Context, locationID string) ([]ConnectionView, error) {
 	out := make([]ConnectionView, len(Networks))
 	for i, n := range Networks {
 		out[i] = ConnectionView{Network: n}
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT network, account, service, status, account_name, last_checked_at, last_error, updated_at
-		FROM social_connections WHERE chapter_id = $1`, chapterID)
+		FROM social_connections WHERE location_id = $1`, locationID)
 	if err != nil {
 		return nil, err
 	}
@@ -241,11 +241,11 @@ type settings struct {
 	hashtags    []string
 }
 
-func loadSettings(ctx context.Context, q querier, c *chapters.Chapter) (settings, error) {
+func loadSettings(ctx context.Context, q querier, c *locations.Location) (settings, error) {
 	set := settings{templates: map[string]string{}, delay: 2, reminder: "10:00", hashtags: c.Hashtags}
 	var a, r, x string
 	err := q.QueryRow(ctx, `SELECT announce_template, reminder_template, cancelled_template, announce_delay_minutes,
-			to_char(reminder_time, 'HH24:MI'), review_first FROM social_settings WHERE chapter_id = $1`, c.ID).
+			to_char(reminder_time, 'HH24:MI'), review_first FROM social_settings WHERE location_id = $1`, c.ID).
 		Scan(&a, &r, &x, &set.delay, &set.reminder, &set.reviewFirst)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return set, err
@@ -257,14 +257,14 @@ func loadSettings(ctx context.Context, q querier, c *chapters.Chapter) (settings
 	return set, nil
 }
 
-func (set settings) template(kind, chapterName string) string {
+func (set settings) template(kind, locationName string) string {
 	if t := set.templates[kind]; t != "" {
 		return t
 	}
-	return DefaultTemplate(kind, chapterName)
+	return DefaultTemplate(kind, locationName)
 }
 
-func (set settings) view(c *chapters.Chapter) *SettingsView {
+func (set settings) view(c *locations.Location) *SettingsView {
 	v := &SettingsView{Templates: map[string]string{}, Defaults: map[string]string{}, Hashtags: set.hashtags,
 		AnnounceDelayMinutes: set.delay, ReminderTime: set.reminder, ReviewFirst: set.reviewFirst, Placeholders: Placeholders}
 	for _, k := range Kinds {
@@ -274,7 +274,7 @@ func (set settings) view(c *chapters.Chapter) *SettingsView {
 	return v
 }
 
-// SettingsInput changes a chapter's post settings; fields left out keep
+// SettingsInput changes a location's post settings; fields left out keep
 // their values.
 type SettingsInput struct {
 	Templates            map[string]string `json:"templates,omitempty" jsonschema:"by kind; empty restores the default"`
@@ -297,7 +297,7 @@ func (s *Service) UpdateSettings(ctx context.Context, slug string, in SettingsIn
 	if err := requireAdmin(ctx); err != nil {
 		return StatusView{}, err
 	}
-	c, err := s.chapter(ctx, slug)
+	c, err := s.location(ctx, slug)
 	if err != nil {
 		return StatusView{}, err
 	}
@@ -339,10 +339,10 @@ func (s *Service) UpdateSettings(ctx context.Context, slug string, in SettingsIn
 		set.reviewFirst = *in.ReviewFirst
 	}
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO social_settings (chapter_id, announce_template, reminder_template, cancelled_template,
+		if _, err := tx.Exec(ctx, `INSERT INTO social_settings (location_id, announce_template, reminder_template, cancelled_template,
 				announce_delay_minutes, reminder_time, review_first, updated_by, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
-			ON CONFLICT (chapter_id) DO UPDATE SET announce_template = EXCLUDED.announce_template,
+			ON CONFLICT (location_id) DO UPDATE SET announce_template = EXCLUDED.announce_template,
 				reminder_template = EXCLUDED.reminder_template, cancelled_template = EXCLUDED.cancelled_template,
 				announce_delay_minutes = EXCLUDED.announce_delay_minutes, reminder_time = EXCLUDED.reminder_time,
 				review_first = EXCLUDED.review_first, updated_by = EXCLUDED.updated_by, updated_at = now()`,
@@ -350,10 +350,10 @@ func (s *Service) UpdateSettings(ctx context.Context, slug string, in SettingsIn
 			set.delay, set.reminder, set.reviewFirst, actorID(ctx)); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE chapters SET hashtags = $2, updated_at = now() WHERE id = $1`, c.ID, set.hashtags); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE locations SET hashtags = $2, updated_at = now() WHERE id = $1`, c.ID, set.hashtags); err != nil {
 			return err
 		}
-		return audit.Write(ctx, tx, "social.settings.updated", "chapter:"+c.ID, map[string]any{
+		return audit.Write(ctx, tx, "social.settings.updated", "location:"+c.ID, map[string]any{
 			"hashtags": set.hashtags, "announce_delay_minutes": set.delay, "reminder_time": set.reminder, "review_first": set.reviewFirst})
 	})
 	if err != nil {
@@ -458,7 +458,7 @@ func handleRE(h string) bool {
 	return true
 }
 
-// SaveConnection seals and saves an account for a chapter, then tests it.
+// SaveConnection seals and saves an account for a location, then tests it.
 // It is saved even when the test fails, so a network outage doesn't lose
 // what was typed; the result says what the test found. Admins only.
 func (s *Service) SaveConnection(ctx context.Context, slug, network string, in ConnectionInput) (ConnectionView, error) {
@@ -471,7 +471,7 @@ func (s *Service) SaveConnection(ctx context.Context, slug, network string, in C
 	if !s.Enabled() {
 		return ConnectionView{}, errDisabled()
 	}
-	c, err := s.chapter(ctx, slug)
+	c, err := s.location(ctx, slug)
 	if err != nil {
 		return ConnectionView{}, err
 	}
@@ -481,7 +481,7 @@ func (s *Service) SaveConnection(ctx context.Context, slug, network string, in C
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		var sealed []byte
 		if in.Secret == "" {
-			err := tx.QueryRow(ctx, `SELECT sealed FROM social_connections WHERE chapter_id = $1 AND network = $2`, c.ID, network).Scan(&sealed)
+			err := tx.QueryRow(ctx, `SELECT sealed FROM social_connections WHERE location_id = $1 AND network = $2`, c.ID, network).Scan(&sealed)
 			if errors.Is(err, pgx.ErrNoRows) {
 				what := map[string]string{Bluesky: "the app password", Mastodon: "the access token"}[network]
 				return apierr.Field("secret", "Paste %s.", what)
@@ -495,17 +495,17 @@ func (s *Service) SaveConnection(ctx context.Context, slug, network string, in C
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO social_connections (chapter_id, network, account, service, sealed,
+		if _, err := tx.Exec(ctx, `INSERT INTO social_connections (location_id, network, account, service, sealed,
 				status, account_name, last_checked_at, last_error, updated_by, updated_at)
 			VALUES ($1, $2, $3, $4, $5, 'unchecked', '', NULL, '', $6, now())
-			ON CONFLICT (chapter_id, network) DO UPDATE SET account = EXCLUDED.account, service = EXCLUDED.service,
+			ON CONFLICT (location_id, network) DO UPDATE SET account = EXCLUDED.account, service = EXCLUDED.service,
 				sealed = EXCLUDED.sealed, status = 'unchecked', account_name = '', last_checked_at = NULL, last_error = '',
 				updated_by = EXCLUDED.updated_by, updated_at = now()`,
 			c.ID, network, in.Account, in.Service, sealed, actorID(ctx)); err != nil {
 			return err
 		}
 		// Never the secret, not even whether it changed: just the account.
-		return audit.Write(ctx, tx, "social.connection.saved", "chapter:"+c.ID, map[string]any{"network": network, "account": in.Account})
+		return audit.Write(ctx, tx, "social.connection.saved", "location:"+c.ID, map[string]any{"network": network, "account": in.Account})
 	})
 	if err != nil {
 		return ConnectionView{}, err
@@ -526,7 +526,7 @@ func (s *Service) TestConnection(ctx context.Context, slug, network string) (Con
 	if !s.Enabled() {
 		return ConnectionView{}, errDisabled()
 	}
-	c, err := s.chapter(ctx, slug)
+	c, err := s.location(ctx, slug)
 	if err != nil {
 		return ConnectionView{}, err
 	}
@@ -543,7 +543,7 @@ func (s *Service) TestConnection(ctx context.Context, slug, network string) (Con
 		status, msg = "error", testMessage(network, conn, testErr)
 	}
 	if _, err := s.Pool.Exec(ctx, `UPDATE social_connections SET status = $3, account_name = $4, last_checked_at = now(), last_error = $5
-		WHERE chapter_id = $1 AND network = $2`, c.ID, network, status, name, msg); err != nil {
+		WHERE location_id = $1 AND network = $2`, c.ID, network, status, name, msg); err != nil {
 		return ConnectionView{}, err
 	}
 	views, err := s.connections(ctx, c.ID)
@@ -558,7 +558,7 @@ func (s *Service) TestConnection(ctx context.Context, slug, network string) (Con
 	return ConnectionView{}, nil
 }
 
-// DeleteConnection removes a chapter's account. Posts waiting to go to it
+// DeleteConnection removes a location's account. Posts waiting to go to it
 // are cancelled; posts already sent stay on the network. Admins only.
 func (s *Service) DeleteConnection(ctx context.Context, slug, network string) (ConnectionView, error) {
 	if err := requireAdmin(ctx); err != nil {
@@ -567,22 +567,22 @@ func (s *Service) DeleteConnection(ctx context.Context, slug, network string) (C
 	if err := checkNetwork(network); err != nil {
 		return ConnectionView{}, err
 	}
-	c, err := s.chapter(ctx, slug)
+	c, err := s.location(ctx, slug)
 	if err != nil {
 		return ConnectionView{}, err
 	}
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `DELETE FROM social_connections WHERE chapter_id = $1 AND network = $2`, c.ID, network)
+		tag, err := tx.Exec(ctx, `DELETE FROM social_connections WHERE location_id = $1 AND network = $2`, c.ID, network)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
 		n, err := tx.Exec(ctx, `UPDATE social_posts p SET state = 'cancelled', last_error = 'The account was disconnected.', updated_at = now()
-			FROM events e WHERE e.id = p.event_id AND e.chapter_id = $1 AND p.network = $2 AND p.state IN ('draft', 'scheduled', 'failed')`,
+			FROM events e WHERE e.id = p.event_id AND e.location_id = $1 AND p.network = $2 AND p.state IN ('draft', 'scheduled', 'failed')`,
 			c.ID, network)
 		if err != nil {
 			return err
 		}
-		return audit.Write(ctx, tx, "social.connection.deleted", "chapter:"+c.ID, map[string]any{"network": network, "posts_cancelled": n.RowsAffected()})
+		return audit.Write(ctx, tx, "social.connection.deleted", "location:"+c.ID, map[string]any{"network": network, "posts_cancelled": n.RowsAffected()})
 	})
 	if err != nil {
 		return ConnectionView{}, err
@@ -593,14 +593,14 @@ func (s *Service) DeleteConnection(ctx context.Context, slug, network string) (C
 
 // connection is a saved account with its secret opened.
 type connection struct {
-	chapterID, network, account, service string
-	sealed                               []byte
+	locationID, network, account, service string
+	sealed                                []byte
 }
 
-func (s *Service) loadConnection(ctx context.Context, q querier, chapterID, network string) (*connection, error) {
-	c := &connection{chapterID: chapterID, network: network}
-	err := q.QueryRow(ctx, `SELECT account, service, sealed FROM social_connections WHERE chapter_id = $1 AND network = $2`,
-		chapterID, network).Scan(&c.account, &c.service, &c.sealed)
+func (s *Service) loadConnection(ctx context.Context, q querier, locationID, network string) (*connection, error) {
+	c := &connection{locationID: locationID, network: network}
+	err := q.QueryRow(ctx, `SELECT account, service, sealed FROM social_connections WHERE location_id = $1 AND network = $2`,
+		locationID, network).Scan(&c.account, &c.service, &c.sealed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -611,7 +611,7 @@ func (s *Service) secret(c *connection) (string, error) {
 	if s.Sealer == nil {
 		return "", errors.New("social connections are off: ENCRYPTION_KEY is unset")
 	}
-	plain, err := s.Sealer.Open(c.sealed, c.chapterID, c.network)
+	plain, err := s.Sealer.Open(c.sealed, c.locationID, c.network)
 	if err != nil {
 		return "", err
 	}
@@ -623,7 +623,7 @@ func (s *Service) secret(c *connection) (string, error) {
 }
 
 func (c *connection) cacheKey() string {
-	return c.chapterID + "\x00" + c.network + "\x00" + c.account + "\x00" + c.service + "\x00" + string(c.sealed)
+	return c.locationID + "\x00" + c.network + "\x00" + c.account + "\x00" + c.service + "\x00" + string(c.sealed)
 }
 
 // client returns the live client for a connection, reusing one built from
@@ -660,11 +660,11 @@ func (s *Service) client(c *connection) (any, string, error) {
 	return cl, secret, nil
 }
 
-func (s *Service) dropClients(chapterID, network string) {
+func (s *Service) dropClients(locationID, network string) {
 	s.cmu.Lock()
 	defer s.cmu.Unlock()
 	for k := range s.clients {
-		if strings.HasPrefix(k, chapterID+"\x00"+network+"\x00") {
+		if strings.HasPrefix(k, locationID+"\x00"+network+"\x00") {
 			delete(s.clients, k)
 		}
 	}
@@ -672,7 +672,7 @@ func (s *Service) dropClients(chapterID, network string) {
 
 // verify signs in and returns the account's name.
 func (s *Service) verify(ctx context.Context, c *connection) (string, error) {
-	s.dropClients(c.chapterID, c.network) // a test always signs in afresh
+	s.dropClients(c.locationID, c.network) // a test always signs in afresh
 	cl, _, err := s.client(c)
 	if err != nil {
 		return "", err

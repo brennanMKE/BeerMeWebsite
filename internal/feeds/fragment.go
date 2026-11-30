@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 )
 
 // Fragment writes the legacy HTML fragment served at /{slug}/events, which
@@ -14,7 +14,7 @@ import (
 // unchanged from the CGI version; it is also the page's <noscript> body.
 func Fragment(w io.Writer, in Input) error {
 	var b strings.Builder
-	list := func(heading string, events []*chapters.Event) {
+	list := func(heading string, events []*locations.Event) {
 		b.WriteString("<h2>" + heading + "</h2>\n<ul class=\"events\">\n")
 		for _, e := range events {
 			b.WriteString("<li>")
@@ -27,7 +27,7 @@ func Fragment(w io.Writer, in Input) error {
 			} else {
 				b.WriteString(title)
 			}
-			b.WriteString(", " + ShortWhen(e.StartsAt, in.Chapter.Loc()))
+			b.WriteString(", " + ShortWhen(e.StartsAt, in.Location.Loc()))
 			if e.Cancelled() {
 				b.WriteString(" (cancelled)")
 			}
@@ -85,15 +85,15 @@ type LegacyFile struct {
 
 // EventsJSON writes events.json: every public event, oldest first as in the
 // old file. imageURL maps an asset id and size to its absolute URL.
-func EventsJSON(w io.Writer, in Input, events []*chapters.Event, imageURL func(id *string, size string) string) error {
-	loc := in.Chapter.Loc()
-	f := LegacyFile{DomainName: UIDDomain, Location: in.Chapter.Location, EventName: in.Chapter.Name,
-		Description: in.Chapter.Description, Events: []LegacyEvent{}}
+func EventsJSON(w io.Writer, in Input, events []*locations.Event, imageURL func(id *string, size string) string) error {
+	loc := in.Location.Loc()
+	f := LegacyFile{DomainName: UIDDomain, Location: in.Location.City, EventName: in.Location.Name,
+		Description: in.Location.Description, Events: []LegacyEvent{}}
 	for _, e := range events {
 		s, en := e.StartsAt.In(loc), e.EndsAt.In(loc)
 		f.Events = append(f.Events, LegacyEvent{
 			Title: e.Title, Date: s.Format("2006-01-02"), StartTime: s.Format("15:04"), EndTime: en.Format("15:04"),
-			Timezone: in.Chapter.TimeZone, Location: VenueName(e), Address: Address(e),
+			Timezone: in.Location.TimeZone, Location: VenueName(e), Address: Address(e),
 			URL: in.EventURL(e), Yelp: YelpURL(e),
 			ID: e.ID, Status: e.Status, StartsAt: s.Format("2006-01-02T15:04:05Z07:00"),
 			EndsAt: en.Format("2006-01-02T15:04:05Z07:00"), Map: MapURL(e), ICS: in.ICSURL(e), Luma: e.LumaURL,

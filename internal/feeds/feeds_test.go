@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -30,31 +30,31 @@ func fixture(t *testing.T) Input {
 	}
 	ptr := func(t time.Time) *time.Time { return &t }
 	edited := time.Date(2026, 11, 20, 17, 0, 0, 0, time.UTC)
-	c := &chapters.Chapter{ID: "00000000-0000-4000-8000-000000000001", Slug: "sf", Name: "SF Beer",
-		Location: "San Francisco", Description: "A monthly social for Swift developers.",
+	c := &locations.Location{ID: "00000000-0000-4000-8000-000000000001", Slug: "sf", Name: "SF Beer",
+		City: "San Francisco", Description: "A monthly social for Swift developers.",
 		TimeZone: "America/Los_Angeles", PastLimit: 2, UpdatedAt: edited}
-	fox := &chapters.Venue{Name: "Crafty Fox", Address: "1700 Mission St San Francisco, CA 94103",
+	fox := &locations.Venue{Name: "Crafty Fox", Address: "1700 Mission St San Francisco, CA 94103",
 		YelpURL: "https://www.yelp.com/biz/the-crafty-fox-ale-house-san-francisco"}
-	spark := &chapters.Venue{Name: "Spark Social SF", Address: "601 Mission Bay Blvd N San Francisco, CA",
+	spark := &locations.Venue{Name: "Spark Social SF", Address: "601 Mission Bay Blvd N San Francisco, CA",
 		YelpURL: "https://www.yelp.com/biz/spark-social-sf-san-francisco"}
-	cafe := &chapters.Venue{Name: "Café Ünïcode; with, escapes", Address: "1 Long Street Name That Goes On And On, San Francisco, CA 94110"}
-	events := []*chapters.Event{
-		{ID: "11111111-1111-4111-8111-111111111111", Title: "Spark Social SF", Venue: spark, Status: chapters.Published,
+	cafe := &locations.Venue{Name: "Café Ünïcode; with, escapes", Address: "1 Long Street Name That Goes On And On, San Francisco, CA 94110"}
+	events := []*locations.Event{
+		{ID: "11111111-1111-4111-8111-111111111111", Title: "Spark Social SF", Venue: spark, Status: locations.Published,
 			StartsAt: at("2025-05-21 18:30"), EndsAt: at("2025-05-21 21:00"), PublishedAt: ptr(at("2025-05-21 00:00")), UpdatedAt: edited},
-		{ID: "22222222-2222-4222-8222-222222222222", Title: "Crafty Fox", Venue: fox, Status: chapters.Published,
+		{ID: "22222222-2222-4222-8222-222222222222", Title: "Crafty Fox", Venue: fox, Status: locations.Published,
 			StartsAt: at("2026-11-10 18:00"), EndsAt: at("2026-11-10 20:00"), PublishedAt: ptr(at("2026-11-10 00:00")), UpdatedAt: edited},
-		{ID: "33333333-3333-4333-8333-333333333333", Title: "Café Ünïcode", Venue: cafe, Status: chapters.Published,
+		{ID: "33333333-3333-4333-8333-333333333333", Title: "Café Ünïcode", Venue: cafe, Status: locations.Published,
 			StartsAt: at("2026-12-08 18:00"), EndsAt: at("2026-12-08 20:00"), PublishedAt: ptr(at("2026-11-25 10:00")),
 			UpdatedAt: edited, Sequence: 2, LumaURL: "https://luma.com/abc123"},
-		{ID: "44444444-4444-4444-8444-444444444444", Title: "Fieldwork", Status: chapters.Cancelled,
+		{ID: "44444444-4444-4444-8444-444444444444", Title: "Fieldwork", Status: locations.Cancelled,
 			StartsAt: at("2027-01-12 18:00"), EndsAt: at("2027-01-12 20:00"), PublishedAt: ptr(at("2026-11-26 10:00")),
 			CancelledAt: ptr(at("2026-11-27 10:00")), UpdatedAt: edited, Sequence: 1},
-		{ID: "55555555-5555-4555-8555-555555555555", Title: "Trick Dog", Status: chapters.Published,
+		{ID: "55555555-5555-4555-8555-555555555555", Title: "Trick Dog", Status: locations.Published,
 			StartsAt: at("2025-01-14 19:00"), EndsAt: at("2025-01-14 22:00"), PublishedAt: ptr(at("2025-01-14 00:00")), UpdatedAt: edited},
 	}
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
-	return Input{BaseURL: "https://www.beerbeerbeer.me", Chapter: c,
-		Listing: chapters.Split(events, now, c.PastLimit), Updated: chapters.LastUpdated(c, events)}
+	return Input{BaseURL: "https://www.beerbeerbeer.me", Location: c,
+		Listing: locations.Split(events, now, c.PastLimit), Updated: locations.LastUpdated(c, events)}
 }
 
 func golden(t *testing.T, name string, got []byte) {

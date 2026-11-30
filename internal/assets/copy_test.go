@@ -11,8 +11,8 @@ import (
 	"github.com/Kolonnade/Poikile/store/memory"
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/testdb"
 )
 
@@ -21,7 +21,7 @@ func TestCopy(t *testing.T) {
 	ctx := context.Background()
 	src, dst := memory.New(), memory.New()
 	as := &assets.Service{Provider: src, Template: bucket.Baseline("https://x"), Prefix: "beerme-test-",
-		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: &chapters.Store{Pool: pool}, Pool: pool}
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Locations: &locations.Store{Pool: pool}, Pool: pool}
 	if err := legacy.Import(ctx, pool, as, "../web/testdata/old", slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestCopy(t *testing.T) {
 		t.Fatalf("copied %+v", res)
 	}
 	var id, bkt string
-	if err := pool.QueryRow(ctx, `SELECT a.id, c.bucket FROM assets a JOIN chapters c ON c.id = a.chapter_id`).Scan(&id, &bkt); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT a.id, c.bucket FROM assets a JOIN locations c ON c.id = a.location_id`).Scan(&id, &bkt); err != nil {
 		t.Fatal(err)
 	}
 	for _, key := range []string{id + "/original", id + "/thumb", id + "/card", id + "/banner"} {

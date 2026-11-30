@@ -12,7 +12,7 @@ export function inlineData(doc: Document = document): PageData | null {
   }
 }
 
-/** The chapter slug in a path such as "/sf/", or null for "/". */
+/** The location slug in a path such as "/sf/", or null for "/". */
 export function slugFromPath(path: string): string | null {
   const m = /^\/([a-z0-9][a-z0-9-]*)\/?$/.exec(path);
   return m ? m[1] : null;
@@ -25,9 +25,9 @@ export async function fetchData(path: string): Promise<PageData> {
     return { view: 'admin', me: await res.json() };
   }
   const slug = slugFromPath(path);
-  const res = await fetch(slug ? `/api/chapters/${slug}` : '/api/chapters');
+  const res = await fetch(slug ? `/api/locations/${slug}` : '/api/locations');
   if (res.status === 404) return { view: 'notfound' };
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = await res.json();
-  return slug ? { view: 'chapter', page: body } : { view: 'home', home: body };
+  return slug ? { view: 'location', page: body } : { view: 'home', home: body };
 }

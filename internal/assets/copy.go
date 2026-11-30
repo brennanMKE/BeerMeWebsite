@@ -16,14 +16,14 @@ type CopyResult struct {
 
 // Copy moves every stored image from one Poikile store to another, for
 // example from the development filesystem store to S3: it ensures each
-// chapter's bucket with the baseline template, then copies each asset's
+// location's bucket with the baseline template, then copies each asset's
 // original and every variant the database records, byte for byte under the
 // same keys, so asset ids and URLs do not change. Running it again rewrites
 // the same objects.
 func Copy(ctx context.Context, pool *pgxpool.Pool, src, dst pstore.Provider, s *Service) (CopyResult, error) {
 	var res CopyResult
 	rows, err := pool.Query(ctx, `SELECT a.id, c.bucket, a.content_type, a.variants
-		FROM assets a JOIN chapters c ON c.id = a.chapter_id ORDER BY c.bucket, a.id`)
+		FROM assets a JOIN locations c ON c.id = a.location_id ORDER BY c.bucket, a.id`)
 	if err != nil {
 		return res, err
 	}

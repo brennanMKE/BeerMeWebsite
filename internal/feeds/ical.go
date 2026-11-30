@@ -6,16 +6,16 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 )
 
 const icalStamp = "20060102T150405Z"
 
-// ICal writes the chapter's calendar (RFC 5545): every public event,
+// ICal writes the location's calendar (RFC 5545): every public event,
 // cancelled ones with STATUS:CANCELLED so subscribed calendars drop them.
 func ICal(w io.Writer, in Input) error {
 	c := newCal(in)
-	c.prop("X-WR-CALDESC", text(in.Chapter.Description))
+	c.prop("X-WR-CALDESC", text(in.Location.Description))
 	c.prop("REFRESH-INTERVAL;VALUE=DURATION", "PT6H")
 	c.prop("X-PUBLISHED-TTL", "PT6H")
 	for _, e := range in.Listing.All() {
@@ -25,7 +25,7 @@ func ICal(w io.Writer, in Input) error {
 }
 
 // ICalEvent writes a calendar holding one event, for "add to calendar".
-func ICalEvent(w io.Writer, in Input, e *chapters.Event) error {
+func ICalEvent(w io.Writer, in Input, e *locations.Event) error {
 	c := newCal(in)
 	c.event(in, e)
 	return c.end(w)
@@ -37,16 +37,16 @@ func newCal(in Input) *cal {
 	c := &cal{}
 	c.prop("BEGIN", "VCALENDAR")
 	c.prop("VERSION", "2.0")
-	c.prop("PRODID", "-//"+UIDDomain+"//"+in.Chapter.Name+"//EN")
+	c.prop("PRODID", "-//"+UIDDomain+"//"+in.Location.Name+"//EN")
 	c.prop("CALSCALE", "GREGORIAN")
 	c.prop("METHOD", "PUBLISH")
-	c.prop("X-WR-CALNAME", text(in.Chapter.Name))
-	c.prop("X-WR-TIMEZONE", in.Chapter.TimeZone)
+	c.prop("X-WR-CALNAME", text(in.Location.Name))
+	c.prop("X-WR-TIMEZONE", in.Location.TimeZone)
 	return c
 }
 
-func (c *cal) event(in Input, e *chapters.Event) {
-	loc := in.Chapter.Loc()
+func (c *cal) event(in Input, e *locations.Event) {
+	loc := in.Location.Loc()
 	status := "CONFIRMED"
 	if e.Cancelled() {
 		status = "CANCELLED"
@@ -57,7 +57,7 @@ func (c *cal) event(in Input, e *chapters.Event) {
 	c.prop("LAST-MODIFIED", e.UpdatedAt.UTC().Format(icalStamp))
 	c.prop("SEQUENCE", strconv.Itoa(e.Sequence))
 	c.prop("STATUS", status)
-	c.prop("SUMMARY", text(EntryTitle(&chapters.Event{Title: in.Chapter.Name + " at " + e.Title, Status: e.Status})))
+	c.prop("SUMMARY", text(EntryTitle(&locations.Event{Title: in.Location.Name + " at " + e.Title, Status: e.Status})))
 	c.prop("DTSTART", e.StartsAt.UTC().Format(icalStamp))
 	c.prop("DTEND", e.EndsAt.UTC().Format(icalStamp))
 	loc2 := VenueName(e)
@@ -65,7 +65,7 @@ func (c *cal) event(in Input, e *chapters.Event) {
 		loc2 += ", " + a
 	}
 	c.prop("LOCATION", text(loc2))
-	desc := in.Chapter.Name + ", " + LongWhen(e.StartsAt, loc) + "."
+	desc := in.Location.Name + ", " + LongWhen(e.StartsAt, loc) + "."
 	if y := YelpURL(e); y != "" {
 		desc += "\nYelp: " + y
 	}

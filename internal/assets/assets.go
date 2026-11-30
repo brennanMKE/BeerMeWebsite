@@ -1,5 +1,5 @@
-// Package assets stores chapter images through Poikile (PRD §5.5): one
-// bucket per chapter, keys "<uuid>/original" and "<uuid>/<variant>", and
+// Package assets stores location images through Poikile (PRD §5.5): one
+// bucket per location, keys "<uuid>/original" and "<uuid>/<variant>", and
 // every display size re-encoded with private metadata stripped. Filenames
 // and alt text live in Postgres, never in keys.
 package assets
@@ -22,10 +22,13 @@ import (
 	pstore "github.com/Kolonnade/Poikile/store"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 )
 
-// BucketKind is the Poikile bucket kind for a chapter's images.
+// BucketKind is the Poikile bucket kind for a location's images. It is "ch"
+// because locations were first called chapters, and it stays "ch": the kind
+// is part of every bucket's name, the production bucket
+// (beerme-prod-ch-<uuid>) already exists in S3, and no person ever sees it.
 const BucketKind = "ch"
 
 // MaxUpload caps an image upload.
@@ -49,13 +52,13 @@ func ImageConfig() image.Config {
 
 // Service stores and serves images.
 type Service struct {
-	Provider pstore.Provider
-	Template bucket.Template
-	Prefix   string
-	Images   image.Config
-	Cache    *cache.Cache
-	Chapters *chapters.Store
-	Pool     *pgxpool.Pool
+	Provider  pstore.Provider
+	Template  bucket.Template
+	Prefix    string
+	Images    image.Config
+	Cache     *cache.Cache
+	Locations *locations.Store
+	Pool      *pgxpool.Pool
 }
 
 // NewCache is the two-tier serving cache: recent uploads, then older ones.
@@ -66,19 +69,19 @@ func NewCache() *cache.Cache {
 	}})
 }
 
-// BucketName names a chapter's bucket.
-func (s *Service) BucketName(chapterID string) (string, error) {
-	return bucket.Name(s.Prefix, BucketKind, chapterID)
+// BucketName names a location's bucket.
+func (s *Service) BucketName(locationID string) (string, error) {
+	return bucket.Name(s.Prefix, BucketKind, locationID)
 }
 
-// EnsureBucket creates the chapter's bucket with Poikile's baseline.
+// EnsureBucket creates the location's bucket with Poikile's baseline.
 func (s *Service) EnsureBucket(ctx context.Context, name string) error {
 	return s.Provider.EnsureBucket(ctx, name, s.Template)
 }
 
 // Upload is an image to store.
 type Upload struct {
-	ChapterID  string
+	LocationID string
 	Bucket     string
 	Filename   string
 	AltText    string
@@ -111,7 +114,7 @@ func (s *Service) Put(ctx context.Context, u Upload) (string, error) {
 		pstore.ObjectInfo{ContentType: ct, Size: int64(len(u.Data))}); err != nil {
 		return "", fmt.Errorf("assets: put original: %w", err)
 	}
-	var variants []chapters.Variant
+	var variants []locations.Variant
 	for _, v := range res.Variants {
 		if !v.Served {
 			continue
@@ -121,7 +124,7 @@ func (s *Service) Put(ctx context.Context, u Upload) (string, error) {
 			return "", fmt.Errorf("assets: put %s: %w", v.Name, err)
 		}
 		sum := sha256.Sum256(v.Data)
-		variants = append(variants, chapters.Variant{Name: v.Name, Width: v.Width, Height: v.Height,
+		variants = append(variants, locations.Variant{Name: v.Name, Width: v.Width, Height: v.Height,
 			ContentType: v.ContentType, Size: int64(len(v.Data)), ETag: hex.EncodeToString(sum[:16])})
 	}
 	vj, _ := json.Marshal(variants)
@@ -130,10 +133,10 @@ func (s *Service) Put(ctx context.Context, u Upload) (string, error) {
 	if u.LegacyPath != "" {
 		legacy = &u.LegacyPath
 	}
-	_, err = s.Pool.Exec(ctx, `INSERT INTO assets (id, chapter_id, content_type, width, height, size_bytes,
+	_, err = s.Pool.Exec(ctx, `INSERT INTO assets (id, location_id, content_type, width, height, size_bytes,
 		sha256, alt_text, original_filename, variants, legacy_path)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, u.ChapterID, ct, res.Width, res.Height, len(u.Data), hex.EncodeToString(sum[:]),
+		id, u.LocationID, ct, res.Width, res.Height, len(u.Data), hex.EncodeToString(sum[:]),
 		u.AltText, u.Filename, vj, legacy)
 	return id, err
 }
@@ -143,7 +146,7 @@ func (s *Service) Put(ctx context.Context, u Upload) (string, error) {
 // long public Cache-Control that Apache or a CDN may cache.
 func (s *Service) Handler() http.Handler {
 	return serve.New(serve.Config{
-		Resolver:     resolver{s.Chapters},
+		Resolver:     resolver{s.Locations},
 		Provider:     s.Provider,
 		Cache:        s.Cache,
 		Variants:     Sizes,
@@ -151,10 +154,10 @@ func (s *Service) Handler() http.Handler {
 	})
 }
 
-// resolver lets anyone see an image attached to a chapter, a venue, a
+// resolver lets anyone see an image attached to a location, a venue, a
 // published event, or imported from the old site; nothing else (drafts'
 // images wait for organizer sign-in).
-type resolver struct{ store *chapters.Store }
+type resolver struct{ store *locations.Store }
 
 func (r resolver) Resolve(req *http.Request, id, size string) (serve.Asset, error) {
 	if !bucket.IsUUID(id) {
@@ -168,7 +171,7 @@ func (r resolver) Resolve(req *http.Request, id, size string) (serve.Asset, erro
 	if !ok {
 		return serve.Asset{}, serve.ErrNotFound
 	}
-	return serve.Asset{ID: a.ID, Owner: a.ChapterID, Bucket: a.Bucket, Key: a.ID + "/" + v.Name,
+	return serve.Asset{ID: a.ID, Owner: a.LocationID, Bucket: a.Bucket, Key: a.ID + "/" + v.Name,
 		Variant: v.Name, ContentType: v.ContentType, Size: v.Size, CreatedAt: a.CreatedAt, ETag: v.ETag}, nil
 }
 

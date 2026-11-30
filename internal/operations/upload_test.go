@@ -60,7 +60,7 @@ func (h *harness) upload(url, authz string, file []byte, alt string) resp {
 
 func TestMultipartUpload(t *testing.T) {
 	h := setup(t)
-	url := h.srv.URL + "/api/v1/admin/chapters/sf/images"
+	url := h.srv.URL + "/api/v1/admin/locations/sf/images"
 	key := h.key(h.orgID, apikeys.NewKey{Scopes: []string{apikeys.ImagesWrite}})
 
 	r := h.upload(url, key, pngBytes(t), "An orange line on white")
@@ -88,7 +88,7 @@ func TestMultipartUpload(t *testing.T) {
 		}
 	}
 	// JSON is refused with a hint; a read-only key is refused.
-	if r := h.do("POST", "/api/v1/admin/chapters/sf/images", key, map[string]any{"alt": "x"}); r.Code != 415 || !strings.Contains(r.problem(t).Error.Message, "multipart") {
+	if r := h.do("POST", "/api/v1/admin/locations/sf/images", key, map[string]any{"alt": "x"}); r.Code != 415 || !strings.Contains(r.problem(t).Error.Message, "multipart") {
 		t.Errorf("json upload = %d %s", r.Code, r.Body)
 	}
 	ro := h.key(h.orgID, apikeys.NewKey{Preset: apikeys.PresetReadOnly})

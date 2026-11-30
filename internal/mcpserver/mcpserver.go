@@ -41,11 +41,11 @@ const (
 	AdminPath  = "/admin/mcp"
 )
 
-const publicInstructions = `Read-only information about Beer Beer Beer Me's monthly socials (chapter "sf" is SF Beer, San Francisco): ` +
+const publicInstructions = `Read-only information about Beer Beer Beer Me's monthly socials (location "sf" is SF Beer, San Francisco): ` +
 	`the next event, upcoming and past ones, the bars, and the calendar and feed links. No key needed. ` +
-	`Times are in the chapter's time zone. Link people to each event's url. Call guide for more (topics: feeds, times).`
+	`Times are in the location's time zone. Link people to each event's url. Call guide for more (topics: feeds, times).`
 
-const adminInstructions = `Beer Beer Beer Me organizer tools for chapter events, venues, images and organizers. ` +
+const adminInstructions = `Beer Beer Beer Me organizer tools for location events, venues, images and organizers. ` +
 	`The tools listed are the ones this API key's scopes allow; whoami shows them. ` +
 	`Lists are compact unless detail=true, and page with cursor. ` +
 	`A description starting PUBLIC changes what the public sees at once, and DESTRUCTIVE cannot be undone: confirm with the person before calling either. ` +

@@ -30,7 +30,7 @@
       {#if preview.banner}
         <img src={preview.banner.card} alt={preview.banner.alt} />
       {:else}
-        <span>The chapter's banner</span>
+        <span>The location's banner</span>
       {/if}
     </div>
     {#if preview.photo}
@@ -91,7 +91,7 @@
     margin: 4px 0 10px;
     font-size: 13px;
   }
-  /* A small copy of the chapter page, centred like the real one. */
+  /* A small copy of the location page, centred like the real one. */
   .page {
     overflow: hidden;
     border: 1px solid #e5e5e5;

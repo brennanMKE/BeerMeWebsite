@@ -18,7 +18,7 @@ These URLs are a contract: the rebuild keeps all of them working.
 ## Stack
 
 - **Go** server, one binary, with the **Svelte** single-page app embedded
-- **PostgreSQL** for chapters, venues, events and the social-post outbox
+- **PostgreSQL** for locations, venues, events and the social-post outbox
 - **[Portiko](https://github.com/Kolonnade/Portiko)**, embedded, for passkey-only organizer sign-in
 - **[Poikile](https://github.com/Kolonnade/Poikile)** for images on S3
 - Automatic posts to **Bluesky** and **Mastodon**

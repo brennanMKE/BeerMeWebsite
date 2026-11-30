@@ -1,6 +1,6 @@
 // Package legacy imports the old static site (brennanMKE/beerbeerbeer.me):
 // sf/events.json as published events with their venues, and every image in
-// sf/ into the chapter's Poikile bucket, attached to its event and kept
+// sf/ into the location's Poikile bucket, attached to its event and kept
 // reachable at its old path (PRD §7).
 package legacy
 
@@ -20,10 +20,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 )
 
-// The SF chapter as the old pages describe it.
+// The SF location as the old pages describe it.
 const (
 	sfSlug        = "sf"
 	sfDescription = "A monthly social for Swift developers. Or anyone really. To drink beer. Location changes every month."
@@ -71,8 +71,8 @@ type oldEvent struct {
 	Yelp      string `json:"yelp"`
 }
 
-// ErrAlreadyImported means the chapter exists; the import runs once.
-var ErrAlreadyImported = errors.New("legacy: the sf chapter already exists")
+// ErrAlreadyImported means the location exists; the import runs once.
+var ErrAlreadyImported = errors.New("legacy: the sf location already exists")
 
 // Import reads the old site at dir and loads it.
 func Import(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, dir string, log *slog.Logger) error {
@@ -85,7 +85,7 @@ func Import(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, dir str
 		return fmt.Errorf("legacy: events.json: %w", err)
 	}
 	var exists bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM chapters WHERE slug = $1)`, sfSlug).Scan(&exists); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM locations WHERE slug = $1)`, sfSlug).Scan(&exists); err != nil {
 		return err
 	}
 	if exists {
@@ -100,23 +100,23 @@ func Import(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, dir str
 		return err
 	}
 
-	var chapterID string
-	err = pool.QueryRow(ctx, `INSERT INTO chapters (slug, name, location, description, time_zone,
+	var locationID string
+	err = pool.QueryRow(ctx, `INSERT INTO locations (slug, name, city, description, time_zone,
 		default_start, default_end, bluesky_handle, bluesky_did, hashtags)
 		VALUES ($1, $2, $3, $4, $5, '18:00', '20:00', $6, $7, $8) RETURNING id`,
 		sfSlug, old.EventName, old.Location, sfDescription, tz, sfBlueskyName, sfBlueskyDID,
-		[]string{"sanfrancisco", "swiftlang"}).Scan(&chapterID)
+		[]string{"sanfrancisco", "swiftlang"}).Scan(&locationID)
 	if err != nil {
-		return fmt.Errorf("legacy: chapter: %w", err)
+		return fmt.Errorf("legacy: location: %w", err)
 	}
-	bkt, err := as.BucketName(chapterID)
+	bkt, err := as.BucketName(locationID)
 	if err != nil {
 		return err
 	}
 	if err := as.EnsureBucket(ctx, bkt); err != nil {
 		return fmt.Errorf("legacy: bucket: %w", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE chapters SET bucket = $1 WHERE id = $2`, bkt, chapterID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE locations SET bucket = $1 WHERE id = $2`, bkt, locationID); err != nil {
 		return err
 	}
 
@@ -157,7 +157,7 @@ func Import(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, dir str
 		if a == "" {
 			a = "SF Beer photo"
 		}
-		id, err := as.Put(ctx, assets.Upload{ChapterID: chapterID, Bucket: bkt, Filename: n,
+		id, err := as.Put(ctx, assets.Upload{LocationID: locationID, Bucket: bkt, Filename: n,
 			AltText: a, LegacyPath: "/sf/" + n, Data: data})
 		if err != nil {
 			return err
@@ -171,17 +171,17 @@ func Import(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, dir str
 		}
 		return nil
 	}
-	if _, err := pool.Exec(ctx, `UPDATE chapters SET profile_asset = $1, banner_asset = $2 WHERE id = $3`,
-		ref("profile.png"), ref("banner.jpg"), chapterID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE locations SET profile_asset = $1, banner_asset = $2 WHERE id = $3`,
+		ref("profile.png"), ref("banner.jpg"), locationID); err != nil {
 		return err
 	}
 
 	for _, e := range old.Events {
 		var venueID string
-		err := pool.QueryRow(ctx, `INSERT INTO venues (chapter_id, name, address, yelp_url)
+		err := pool.QueryRow(ctx, `INSERT INTO venues (location_id, name, address, yelp_url)
 			VALUES ($1, $2, $3, $4)
-			ON CONFLICT (chapter_id, name, address) DO UPDATE SET yelp_url = EXCLUDED.yelp_url
-			RETURNING id`, chapterID, e.Location, e.Address, e.Yelp).Scan(&venueID)
+			ON CONFLICT (location_id, name, address) DO UPDATE SET yelp_url = EXCLUDED.yelp_url
+			RETURNING id`, locationID, e.Location, e.Address, e.Yelp).Scan(&venueID)
 		if err != nil {
 			return fmt.Errorf("legacy: venue %s: %w", e.Location, err)
 		}
@@ -197,19 +197,19 @@ func Import(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, dir str
 		// publication date.
 		published, _ := time.ParseInLocation("2006-01-02", e.Date, loc)
 		im := eventImages[e.Date]
-		if _, err := pool.Exec(ctx, `INSERT INTO events (chapter_id, venue_id, title, starts_at, ends_at,
+		if _, err := pool.Exec(ctx, `INSERT INTO events (location_id, venue_id, title, starts_at, ends_at,
 			status, banner_asset, photo_asset, published_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			chapterID, venueID, e.Title, starts, ends, chapters.Published, ref(im[0]), ref(im[1]), published); err != nil {
+			locationID, venueID, e.Title, starts, ends, locations.Published, ref(im[0]), ref(im[1]), published); err != nil {
 			return fmt.Errorf("legacy: event %s: %w", e.Date, err)
 		}
 	}
-	log.Info("legacy import done", "chapter", sfSlug, "events", len(old.Events), "images", len(ids))
+	log.Info("legacy import done", "location", sfSlug, "events", len(old.Events), "images", len(ids))
 	return nil
 }
 
-// AttachImage stores the image at path in the chapter's bucket and sets it as
-// the banner or photo of the chapter's event on date (YYYY-MM-DD, local). The
+// AttachImage stores the image at path in the location's bucket and sets it as
+// the banner or photo of the location's event on date (YYYY-MM-DD, local). The
 // image keeps its old-site path (/<slug>/<file name>), and an image already
 // stored under that path is reused, so running it twice changes nothing.
 func AttachImage(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, slug, date, role, path, alt string) error {
@@ -217,14 +217,14 @@ func AttachImage(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, sl
 	if column == "" {
 		return fmt.Errorf("legacy: role must be banner or photo, not %q", role)
 	}
-	var chapterID, bkt, tz string
-	err := pool.QueryRow(ctx, `SELECT id, bucket, time_zone FROM chapters WHERE slug = $1`, slug).Scan(&chapterID, &bkt, &tz)
+	var locationID, bkt, tz string
+	err := pool.QueryRow(ctx, `SELECT id, bucket, time_zone FROM locations WHERE slug = $1`, slug).Scan(&locationID, &bkt, &tz)
 	if err != nil {
-		return fmt.Errorf("legacy: chapter %s: %w", slug, err)
+		return fmt.Errorf("legacy: location %s: %w", slug, err)
 	}
 	var eventID, title string
-	err = pool.QueryRow(ctx, `SELECT id, title FROM events WHERE chapter_id = $1
-		AND (starts_at AT TIME ZONE $2)::date = $3::date`, chapterID, tz, date).Scan(&eventID, &title)
+	err = pool.QueryRow(ctx, `SELECT id, title FROM events WHERE location_id = $1
+		AND (starts_at AT TIME ZONE $2)::date = $3::date`, locationID, tz, date).Scan(&eventID, &title)
 	if err != nil {
 		return fmt.Errorf("legacy: no single %s event on %s: %w", slug, date, err)
 	}
@@ -239,7 +239,7 @@ func AttachImage(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, sl
 		if alt == "" {
 			alt = map[string]string{"banner": "Banner for SF Beer at ", "photo": "Photo at "}[role] + title
 		}
-		if assetID, err = as.Put(ctx, assets.Upload{ChapterID: chapterID, Bucket: bkt, Filename: filepath.Base(path),
+		if assetID, err = as.Put(ctx, assets.Upload{LocationID: locationID, Bucket: bkt, Filename: filepath.Base(path),
 			AltText: alt, LegacyPath: legacyPath, Data: data}); err != nil {
 			return err
 		}

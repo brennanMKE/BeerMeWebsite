@@ -12,8 +12,8 @@ import (
 	"github.com/Kolonnade/Poikile/store/memory"
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/testdb"
 )
 
@@ -21,7 +21,7 @@ func TestAttachImage(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
 	as := &assets.Service{Provider: memory.New(), Template: bucket.Baseline("https://x"), Prefix: "beerme-test-",
-		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: &chapters.Store{Pool: pool}, Pool: pool}
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Locations: &locations.Store{Pool: pool}, Pool: pool}
 	if err := legacy.Import(ctx, pool, as, "../web/testdata/old", slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
 		t.Fatal(err)
 	}

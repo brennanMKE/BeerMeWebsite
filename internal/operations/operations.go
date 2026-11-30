@@ -75,7 +75,7 @@ func uploadRoute(reg *apiv1.Registry, d Deps, authFail *apiv1.Limiter) apiv1.Rou
 		f, e := readFile(w, r)
 		if e == nil {
 			var v admin.ImageView
-			v, err = d.Admin.UploadImage(ctx, admin.Upload{ChapterID: t.ChapterID, Filename: f.Name, Alt: t.AltText, Data: f.Data})
+			v, err = d.Admin.UploadImage(ctx, admin.Upload{LocationID: t.LocationID, Filename: f.Name, Alt: t.AltText, Data: f.Data})
 			if err == nil {
 				if err := d.Keys.FinishTicket(ctx, t.ID, v.ID); err != nil {
 					d.Log.Error("upload ticket finish", "err", err)

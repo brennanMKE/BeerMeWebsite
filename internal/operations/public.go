@@ -10,7 +10,7 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
 	"github.com/brennanMKE/BeerMeWebsite/internal/apierr"
 	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/paging"
 )
 
@@ -22,15 +22,15 @@ type Image struct {
 	Alt    string `json:"alt"`
 }
 
-// ChapterItem is a chapter in a list.
-type ChapterItem struct {
-	Slug     string `json:"slug"`
-	Name     string `json:"name"`
-	Location string `json:"location"`
-	URL      string `json:"url"`
+// LocationItem is a location in a list.
+type LocationItem struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	City string `json:"city"`
+	URL  string `json:"url"`
 }
 
-// Feeds are a chapter's subscription and data URLs.
+// Feeds are a location's subscription and data URLs.
 type Feeds struct {
 	ICal       string `json:"ical" jsonschema:"iCalendar; subscribe with webcal"`
 	Webcal     string `json:"webcal"`
@@ -40,9 +40,9 @@ type Feeds struct {
 	Fragment   string `json:"fragment" jsonschema:"an HTML list of events to embed"`
 }
 
-// ChapterDetail is one chapter.
-type ChapterDetail struct {
-	ChapterItem
+// LocationDetail is one location.
+type LocationDetail struct {
+	LocationItem
 	Description string       `json:"description"`
 	TimeZone    string       `json:"timeZone" jsonschema:"IANA zone every time is in"`
 	Feeds       Feeds        `json:"feeds"`
@@ -61,10 +61,10 @@ type PublicEvent struct {
 	ID        string     `json:"id"`
 	Title     string     `json:"title"`
 	Status    string     `json:"status" jsonschema:"published or cancelled"`
-	StartsAt  string     `json:"startsAt" jsonschema:"RFC 3339 in the chapter's zone"`
+	StartsAt  string     `json:"startsAt" jsonschema:"RFC 3339 in the location's zone"`
 	When      string     `json:"when" jsonschema:"e.g. Tuesday, 12/8, 6PM"`
 	VenueName string     `json:"venueName,omitempty"`
-	URL       string     `json:"url" jsonschema:"the event on the chapter page"`
+	URL       string     `json:"url" jsonschema:"the event on the location page"`
 	EndsAt    string     `json:"endsAt,omitempty"`
 	Date      string     `json:"date,omitempty" jsonschema:"e.g. Tuesday, December 8, 2026"`
 	TimeRange string     `json:"timeRange,omitempty"`
@@ -104,9 +104,9 @@ func (p *public) image(i *api.Image) *Image {
 	return &Image{Thumb: p.abs(i.Thumb), Card: p.abs(i.Card), Banner: p.abs(i.Banner), Alt: i.Alt}
 }
 
-func (p *public) event(page *api.ChapterPage, e *api.Event, detail bool) PublicEvent {
+func (p *public) event(page *api.LocationPage, e *api.Event, detail bool) PublicEvent {
 	v := PublicEvent{ID: e.ID, Title: e.Title, Status: e.Status, StartsAt: e.StartsAt, When: e.When,
-		URL: page.Chapter.URL + "#event-" + e.ID}
+		URL: page.Location.URL + "#event-" + e.ID}
 	if e.Venue != nil {
 		v.VenueName = e.Venue.Name
 	}
@@ -118,16 +118,16 @@ func (p *public) event(page *api.ChapterPage, e *api.Event, detail bool) PublicE
 	return v
 }
 
-func (p *public) page(ctx context.Context, slug string) (*api.ChapterPage, error) {
+func (p *public) page(ctx context.Context, slug string) (*api.LocationPage, error) {
 	pg, err := p.site.Page(ctx, slug)
-	if errors.Is(err, chapters.ErrNotFound) {
-		return nil, apierr.NotFound("chapter "+slug, "list_chapters gives the slugs (\"sf\" is San Francisco)")
+	if errors.Is(err, locations.ErrNotFound) {
+		return nil, apierr.NotFound("location "+slug, "list_locations gives the slugs (\"sf\" is San Francisco)")
 	}
 	return pg, err
 }
 
 type slugIn struct {
-	Slug string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 }
 
 type idIn struct {
@@ -135,14 +135,14 @@ type idIn struct {
 }
 
 type eventsIn struct {
-	Slug   string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug   string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	When   string `json:"when,omitempty" query:"when" jsonschema:"upcoming (default, soonest first), past (newest first) or all"`
 	Detail bool   `json:"detail,omitempty" query:"detail" jsonschema:"full events instead of compact rows"`
 	paging.Page
 }
 
 type venuesIn struct {
-	Slug string `json:"slug" path:"slug" jsonschema:"chapter slug, e.g. sf"`
+	Slug string `json:"slug" path:"slug" jsonschema:"location slug, e.g. sf"`
 	paging.Page
 }
 
@@ -155,26 +155,26 @@ func (p *public) ops() []apiv1.Operation {
 		return apiv1.Operation{Name: name, Method: http.MethodGet, Path: path, Summary: summary, Description: desc, Access: apiv1.Public}
 	}
 	return []apiv1.Operation{
-		apiv1.Define(get("list_chapters", "/api/v1/chapters", "List chapters (cities).", ""),
-			func(ctx context.Context, _ struct{}) (paging.List[ChapterItem], error) {
+		apiv1.Define(get("list_locations", "/api/v1/locations", "List locations (cities).", ""),
+			func(ctx context.Context, _ struct{}) (paging.List[LocationItem], error) {
 				h, err := p.site.Home(ctx)
 				if err != nil {
-					return paging.List[ChapterItem]{}, err
+					return paging.List[LocationItem]{}, err
 				}
-				var out []ChapterItem
-				for _, t := range h.Chapters {
-					out = append(out, ChapterItem{Slug: t.Slug, Name: t.Name, Location: t.Location, URL: p.abs(t.URL)})
+				var out []LocationItem
+				for _, t := range h.Locations {
+					out = append(out, LocationItem{Slug: t.Slug, Name: t.Name, City: t.City, URL: p.abs(t.URL)})
 				}
 				return paging.NewList(out, nil), nil
 			}),
-		apiv1.Define(get("get_chapter", "/api/v1/chapters/{slug}", "Get a chapter: description, feeds, social links and its next event.", ""),
-			func(ctx context.Context, in slugIn) (ChapterDetail, error) {
+		apiv1.Define(get("get_location", "/api/v1/locations/{slug}", "Get a location: description, feeds, social links and its next event.", ""),
+			func(ctx context.Context, in slugIn) (LocationDetail, error) {
 				pg, err := p.page(ctx, in.Slug)
 				if err != nil {
-					return ChapterDetail{}, err
+					return LocationDetail{}, err
 				}
-				c := pg.Chapter
-				d := ChapterDetail{ChapterItem: ChapterItem{Slug: c.Slug, Name: c.Name, Location: c.Location, URL: c.URL},
+				c := pg.Location
+				d := LocationDetail{LocationItem: LocationItem{Slug: c.Slug, Name: c.Name, City: c.City, URL: c.URL},
 					Description: c.Description, TimeZone: c.TimeZone, Bluesky: c.Bluesky, Mastodon: c.Mastodon,
 					Profile: p.image(c.Profile), Banner: p.image(c.Banner), Upcoming: len(pg.Upcoming), Past: len(pg.Past),
 					Feeds: Feeds{ICal: c.Feeds.ICal, Webcal: c.Feeds.Webcal, RSS: c.Feeds.RSS, Atom: c.Feeds.Atom,
@@ -185,7 +185,7 @@ func (p *public) ops() []apiv1.Operation {
 				}
 				return d, nil
 			}),
-		apiv1.Define(get("list_events", "/api/v1/chapters/{slug}/events", "List a chapter's public events.",
+		apiv1.Define(get("list_events", "/api/v1/locations/{slug}/events", "List a location's public events.",
 			"Compact rows unless detail=true; past is the most recent 50."),
 			func(ctx context.Context, in eventsIn) (paging.List[PublicEvent], error) {
 				pg, err := p.page(ctx, in.Slug)
@@ -216,8 +216,8 @@ func (p *public) ops() []apiv1.Operation {
 		apiv1.Define(get("get_event", "/api/v1/events/{id}", "Get one public event in full.", ""),
 			func(ctx context.Context, in idIn) (PublicEvent, error) {
 				notFound := apierr.NotFound("event "+in.ID, "list_events gives the ids of public events")
-				slug, err := p.site.Store.PublicEventChapter(ctx, in.ID)
-				if errors.Is(err, chapters.ErrNotFound) {
+				slug, err := p.site.Store.PublicEventLocation(ctx, in.ID)
+				if errors.Is(err, locations.ErrNotFound) {
 					return PublicEvent{}, notFound
 				}
 				if err != nil {
@@ -233,7 +233,7 @@ func (p *public) ops() []apiv1.Operation {
 				}
 				return p.event(pg, e, true), nil
 			}),
-		apiv1.Define(get("next_event", "/api/v1/chapters/{slug}/next-event", "Get a chapter's next event that is still on, in full.", ""),
+		apiv1.Define(get("next_event", "/api/v1/locations/{slug}/next-event", "Get a location's next event that is still on, in full.", ""),
 			func(ctx context.Context, in slugIn) (nextOut, error) {
 				pg, err := p.page(ctx, in.Slug)
 				if err != nil || pg.Next == nil {
@@ -242,7 +242,7 @@ func (p *public) ops() []apiv1.Operation {
 				e := p.event(pg, pg.Next, true)
 				return nextOut{Event: &e}, nil
 			}),
-		apiv1.Define(get("list_venues", "/api/v1/chapters/{slug}/venues", "List the bars a chapter has met at, most recent first.", ""),
+		apiv1.Define(get("list_venues", "/api/v1/locations/{slug}/venues", "List the bars a location has met at, most recent first.", ""),
 			func(ctx context.Context, in venuesIn) (paging.List[PublicVenue], error) {
 				pg, err := p.page(ctx, in.Slug)
 				if err != nil {

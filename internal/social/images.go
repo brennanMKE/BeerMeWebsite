@@ -11,13 +11,13 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/bluesky"
 )
 
-// AssetImages reads a chapter image's display size from Poikile for a post.
+// AssetImages reads a location image's display size from Poikile for a post.
 type AssetImages struct{ Assets *assets.Service }
 
 // Picture is the image's card size (1200px), or its thumbnail when the
 // card is over Bluesky's blob limit.
 func (a AssetImages) Picture(ctx context.Context, id string) (*Picture, error) {
-	as, err := a.Assets.Chapters.Asset(ctx, id)
+	as, err := a.Assets.Locations.Asset(ctx, id)
 	if err != nil {
 		return nil, err
 	}

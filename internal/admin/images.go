@@ -14,9 +14,9 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/paging"
 )
 
-// ListImages lists a chapter's images, newest first.
+// ListImages lists a location's images, newest first.
 func (s *Service) ListImages(ctx context.Context, slug string, p paging.Page) ([]ImageView, *string, error) {
-	c, err := s.chapterBySlug(ctx, slug)
+	c, err := s.locationBySlug(ctx, slug)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -28,7 +28,7 @@ func (s *Service) ListImages(ctx context.Context, slug string, p paging.Page) ([
 		T  time.Time `json:"t"`
 		ID string    `json:"id"`
 	}
-	q := `SELECT id, alt_text, original_filename, width, height, created_at FROM assets WHERE chapter_id = $1`
+	q := `SELECT id, alt_text, original_filename, width, height, created_at FROM assets WHERE location_id = $1`
 	args := []any{c.ID, size + 1}
 	if p.Cursor != "" {
 		if err := paging.Decode(p.Cursor, &after); err != nil || !isUUID(after.ID) {
@@ -63,16 +63,16 @@ func (s *Service) ListImages(ctx context.Context, slug string, p paging.Page) ([
 // Image types accepted for upload.
 var imageTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true}
 
-// Upload is an image file to add to a chapter.
+// Upload is an image file to add to a location.
 type Upload struct {
-	ChapterID string // set, or Slug
-	Slug      string
-	Filename  string
-	Alt       string
-	Data      []byte
+	LocationID string // set, or Slug
+	Slug       string
+	Filename   string
+	Alt        string
+	Data       []byte
 }
 
-// UploadImage stores an image in the chapter's bucket through Poikile:
+// UploadImage stores an image in the location's bucket through Poikile:
 // alt text is required, at most assets.MaxUpload bytes, and it must decode
 // as a JPEG, PNG, GIF or WebP. Display sizes are made with private
 // metadata stripped.
@@ -96,23 +96,23 @@ func (s *Service) UploadImage(ctx context.Context, u Upload) (ImageView, error) 
 	if ct := http.DetectContentType(u.Data); !imageTypes[ct] {
 		return ImageView{}, apierr.Field("file", "That file is %s, not an image. Send a JPEG, PNG, GIF or WebP.", ct)
 	}
-	var chapterID, bkt string
-	q, arg := `SELECT id, bucket FROM chapters WHERE slug = $1`, u.Slug
-	if u.ChapterID != "" {
-		q, arg = `SELECT id, bucket FROM chapters WHERE id = $1`, u.ChapterID
+	var locationID, bkt string
+	q, arg := `SELECT id, bucket FROM locations WHERE slug = $1`, u.Slug
+	if u.LocationID != "" {
+		q, arg = `SELECT id, bucket FROM locations WHERE id = $1`, u.LocationID
 	}
-	if err := s.Pool.QueryRow(ctx, q, arg).Scan(&chapterID, &bkt); err != nil {
-		return ImageView{}, apierr.NotFound("chapter", "list_chapters gives the slugs")
+	if err := s.Pool.QueryRow(ctx, q, arg).Scan(&locationID, &bkt); err != nil {
+		return ImageView{}, apierr.NotFound("location", "list_locations gives the slugs")
 	}
 	if bkt == "" {
 		var err error
-		if bkt, err = s.Assets.BucketName(chapterID); err != nil {
+		if bkt, err = s.Assets.BucketName(locationID); err != nil {
 			return ImageView{}, err
 		}
 		if err := s.Assets.EnsureBucket(ctx, bkt); err != nil {
 			return ImageView{}, err
 		}
-		if _, err := s.Pool.Exec(ctx, `UPDATE chapters SET bucket = $1 WHERE id = $2`, bkt, chapterID); err != nil {
+		if _, err := s.Pool.Exec(ctx, `UPDATE locations SET bucket = $1 WHERE id = $2`, bkt, locationID); err != nil {
 			return ImageView{}, err
 		}
 	}
@@ -120,7 +120,7 @@ func (s *Service) UploadImage(ctx context.Context, u Upload) (ImageView, error) 
 	if name == "." || name == "/" {
 		name = ""
 	}
-	id, err := s.Assets.Put(ctx, assets.Upload{ChapterID: chapterID, Bucket: bkt, Filename: name, AltText: alt, Data: u.Data})
+	id, err := s.Assets.Put(ctx, assets.Upload{LocationID: locationID, Bucket: bkt, Filename: name, AltText: alt, Data: u.Data})
 	if errors.Is(err, assets.ErrNotImage) {
 		return ImageView{}, apierr.Field("file", "That file could not be read as an image. Send a JPEG, PNG, GIF or WebP.")
 	}

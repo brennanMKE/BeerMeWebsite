@@ -15,15 +15,15 @@ func TestSealRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	secret := []byte(`{"secret":"abcd-efgh-ijkl-mnop"}`)
-	a, _ := s.Seal(secret, "chapter-1", "bluesky")
-	b, _ := s.Seal(secret, "chapter-1", "bluesky")
+	a, _ := s.Seal(secret, "location-1", "bluesky")
+	b, _ := s.Seal(secret, "location-1", "bluesky")
 	if bytes.Equal(a, b) {
 		t.Error("two seals of the same value are equal: the nonce is not random")
 	}
 	if bytes.Contains(a, []byte("abcd-efgh")) {
 		t.Error("the sealed value contains the plaintext")
 	}
-	got, err := s.Open(a, "chapter-1", "bluesky")
+	got, err := s.Open(a, "location-1", "bluesky")
 	if err != nil || !bytes.Equal(got, secret) {
 		t.Fatalf("Open = %q, %v", got, err)
 	}
@@ -49,12 +49,12 @@ func TestSealWrongKey(t *testing.T) {
 	}
 }
 
-// The chapter and network are bound in: a value copied to another row does
+// The location and network are bound in: a value copied to another row does
 // not open there.
 func TestSealAssociatedData(t *testing.T) {
 	s, _ := NewSealer(key(7))
-	sealed, _ := s.Seal([]byte("app-password"), "chapter-1", "bluesky")
-	for _, row := range [][2]string{{"chapter-2", "bluesky"}, {"chapter-1", "mastodon"}, {"chapter-1bluesky", ""}} {
+	sealed, _ := s.Seal([]byte("app-password"), "location-1", "bluesky")
+	for _, row := range [][2]string{{"location-2", "bluesky"}, {"location-1", "mastodon"}, {"location-1bluesky", ""}} {
 		if _, err := s.Open(sealed, row[0], row[1]); !errors.Is(err, ErrOpen) {
 			t.Errorf("opened for %v: %v", row, err)
 		}

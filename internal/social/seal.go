@@ -9,7 +9,7 @@ import (
 )
 
 // Sealer encrypts saved credentials with AES-256-GCM under ENCRYPTION_KEY.
-// The chapter id and network are the associated data, so a sealed value
+// The location id and network are the associated data, so a sealed value
 // opens only in the row it was sealed for.
 type Sealer struct{ aead cipher.AEAD }
 
@@ -41,27 +41,27 @@ func NewSealer(key []byte) (*Sealer, error) {
 	return &Sealer{aead: aead}, nil
 }
 
-func associated(chapterID, network string) []byte {
-	return []byte("beerme social credentials v1\x00" + chapterID + "\x00" + network)
+func associated(locationID, network string) []byte {
+	return []byte("beerme social credentials v1\x00" + locationID + "\x00" + network)
 }
 
-// Seal encrypts plaintext for one chapter and network.
-func (s *Sealer) Seal(plaintext []byte, chapterID, network string) ([]byte, error) {
+// Seal encrypts plaintext for one location and network.
+func (s *Sealer) Seal(plaintext []byte, locationID, network string) ([]byte, error) {
 	nonce := make([]byte, s.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, err
 	}
 	out := append([]byte{sealVersion}, nonce...)
-	return s.aead.Seal(out, nonce, plaintext, associated(chapterID, network)), nil
+	return s.aead.Seal(out, nonce, plaintext, associated(locationID, network)), nil
 }
 
-// Open decrypts what Seal made for the same chapter and network.
-func (s *Sealer) Open(sealed []byte, chapterID, network string) ([]byte, error) {
+// Open decrypts what Seal made for the same location and network.
+func (s *Sealer) Open(sealed []byte, locationID, network string) ([]byte, error) {
 	n := s.aead.NonceSize()
 	if len(sealed) < 1+n+s.aead.Overhead() || sealed[0] != sealVersion {
 		return nil, ErrOpen
 	}
-	plain, err := s.aead.Open(nil, sealed[1:1+n], sealed[1+n:], associated(chapterID, network))
+	plain, err := s.aead.Open(nil, sealed[1:1+n], sealed[1+n:], associated(locationID, network))
 	if err != nil {
 		return nil, ErrOpen
 	}

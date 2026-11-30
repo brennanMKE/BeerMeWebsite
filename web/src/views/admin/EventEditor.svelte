@@ -12,7 +12,7 @@
   import { tick } from 'svelte';
   import {
     api, endsNextDay, fieldOrder, formErrors, formFrom, isDirty, venueErrors, ApiError,
-    type AdminEvent, type ChapterInfo, type Errors, type EventInput, type Field, type ImageInfo,
+    type AdminEvent, type LocationInfo, type Errors, type EventInput, type Field, type ImageInfo,
     type NewVenue, type VenueInfo,
   } from '../../lib/adminApi';
   import {
@@ -28,7 +28,7 @@
 
   let { slug, id }: { slug: string; id: string | null } = $props();
 
-  let chapter = $state<ChapterInfo | null>(null);
+  let location = $state<LocationInfo | null>(null);
   let venues = $state<VenueInfo[]>([]);
   let images = $state<ImageInfo[]>([]);
   let event = $state<AdminEvent | null>(null);
@@ -44,9 +44,9 @@
 
   function load() {
     loadError = '';
-    Promise.all([api.chapter(slug), api.venues(slug), api.images(slug), id ? api.event(id) : Promise.resolve(null)]).then(
+    Promise.all([api.location(slug), api.venues(slug), api.images(slug), id ? api.event(id) : Promise.resolve(null)]).then(
       ([c, v, i, e]) => {
-        chapter = c;
+        location = c;
         venues = v;
         images = i;
         adopt(e);
@@ -58,10 +58,10 @@
 
   /** Takes the server's copy as the new starting point. */
   function adopt(e: AdminEvent | null) {
-    if (!chapter) return;
+    if (!location) return;
     event = e;
-    form = formFrom(e, chapter);
-    saved = formFrom(e, chapter);
+    form = formFrom(e, location);
+    saved = formFrom(e, location);
     touched = {};
     tried = false;
     refused = {};
@@ -275,7 +275,7 @@
 {#if loadError}
   <p class="error" role="alert">{loadError}</p>
   <button type="button" class="button" onclick={load}>Try again</button>
-{:else if !form || !chapter || !preview}
+{:else if !form || !location || !preview}
   <p class="muted" role="status">Loading the event…</p>
 {:else}
   <div class="title-row">
@@ -284,7 +284,7 @@
   </div>
   <p class="muted standing">
     {#if event}
-      {event.when}. {standing(event, chapter.timeZone)}
+      {event.when}. {standing(event, location.timeZone)}
       {#if event.status !== 'draft'}<a href={event.url} target="_blank" rel="noopener">View on the site</a>{/if}
     {:else}
       It starts as a draft. Nothing is public until you publish it.
@@ -392,7 +392,7 @@
           {#if !shown.date && datePassed}<p class="msg warn">This date has already passed.</p>{/if}
           <p id="ev-time-msg" class="msg" class:error={!!(shown.start || shown.end)}>
             {shown.start ?? shown.end ??
-              `Times are in ${chapter.timeZone.replace(/_/g, ' ')}.${endsNextDay(form.start, form.end) ? ' It ends after midnight, the next day.' : ''}`}
+              `Times are in ${location.timeZone.replace(/_/g, ' ')}.${endsNextDay(form.start, form.end) ? ' It ends after midnight, the next day.' : ''}`}
           </p>
         </div>
       </fieldset>
@@ -490,7 +490,7 @@
 
     <EventPreview {preview} status={event?.status ?? null} />
   </div>
-  {#if event}<SocialPosts {event} timeZone={chapter.timeZone} />{/if}
+  {#if event}<SocialPosts {event} timeZone={location.timeZone} />{/if}
 {/if}
 
 <style>

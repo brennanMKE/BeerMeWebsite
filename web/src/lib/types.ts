@@ -31,10 +31,10 @@ export interface Event {
   notes?: string;
 }
 
-export interface Chapter {
+export interface Location {
   slug: string;
   name: string;
-  location: string;
+  city: string;
   description: string;
   timeZone: string;
   url: string;
@@ -45,8 +45,8 @@ export interface Chapter {
   feeds: { ical: string; webcal: string; rss: string; atom: string };
 }
 
-export interface ChapterPage {
-  chapter: Chapter;
+export interface LocationPage {
+  location: Location;
   featured: Event | null;
   next: Event | null;
   upcoming: Event[];
@@ -56,14 +56,14 @@ export interface ChapterPage {
 export interface Tile {
   slug: string;
   name: string;
-  location: string;
+  city: string;
   url: string;
   image?: Image;
   profile?: Image;
 }
 
 export interface Home {
-  chapters: Tile[];
+  locations: Tile[];
 }
 
 // Mirrors internal/auth.MeView.
@@ -87,6 +87,6 @@ export interface Me {
 
 export type PageData =
   | { view: 'home'; home: Home }
-  | { view: 'chapter'; page: ChapterPage }
+  | { view: 'location'; page: LocationPage }
   | { view: 'admin'; me: Me }
   | { view: 'notfound' };

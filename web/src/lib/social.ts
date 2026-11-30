@@ -1,5 +1,5 @@
 // Social posting (docs/social-posts.md): an event's Bluesky and Mastodon
-// posts, and a chapter's accounts and templates. Mirrors internal/social's
+// posts, and a location's accounts and templates. Mirrors internal/social's
 // JSON views. Credentials go to the server and never come back.
 import { call } from './adminApi';
 
@@ -135,7 +135,7 @@ export function postWhen(p: Post, timeZone: string): string {
   }
 }
 
-const slugPath = (slug: string) => `/api/v1/admin/chapters/${encodeURIComponent(slug)}/social`;
+const slugPath = (slug: string) => `/api/v1/admin/locations/${encodeURIComponent(slug)}/social`;
 const postPath = (id: string) => `/api/v1/admin/social-posts/${encodeURIComponent(id)}`;
 
 export const socialApi = {

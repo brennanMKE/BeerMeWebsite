@@ -70,7 +70,7 @@ export function relativeDay(days: number): string {
   return days > 0 ? `in ${days} days` : `${-days} days ago`;
 }
 
-/** An instant as "Nov 3, 2026, 4:12 PM" in the chapter's zone. */
+/** An instant as "Nov 3, 2026, 4:12 PM" in the location's zone. */
 export function stamp(iso: string | null, timeZone: string): string {
   if (!iso) return '';
   const d = new Date(iso);

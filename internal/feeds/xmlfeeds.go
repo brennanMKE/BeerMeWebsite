@@ -39,9 +39,9 @@ func RSS(w io.Writer, in Input) error {
 		Atom    string   `xml:"xmlns:atom,attr"`
 		Channel channel  `xml:"channel"`
 	}
-	loc := in.Chapter.Loc()
+	loc := in.Location.Loc()
 	doc := rss{Version: "2.0", Atom: "http://www.w3.org/2005/Atom", Channel: channel{
-		Title: in.Title(), Link: in.ChapterURL(), Description: in.Chapter.Description,
+		Title: in.Title(), Link: in.LocationURL(), Description: in.Location.Description,
 		Language: "en-us", LastBuildDate: in.Updated.UTC().Format(time.RFC1123Z),
 		Self: atomLink{Href: in.FeedURL("rss"), Rel: "self", Type: "application/rss+xml"},
 	}}
@@ -86,20 +86,20 @@ func Atom(w io.Writer, in Input) error {
 		Author   author   `xml:"author"`
 		Entries  []entry  `xml:"entry"`
 	}
-	loc := in.Chapter.Loc()
+	loc := in.Location.Loc()
 	f := feed{
-		Title: in.Title(), Subtitle: in.Chapter.Description,
-		ID: "tag:" + UIDDomain + "," + tagDate + ":" + in.Chapter.Slug,
+		Title: in.Title(), Subtitle: in.Location.Description,
+		ID: "tag:" + UIDDomain + "," + tagDate + ":" + in.Location.Slug,
 		Links: []link{
-			{Rel: "alternate", Type: "text/html", Href: in.ChapterURL()},
+			{Rel: "alternate", Type: "text/html", Href: in.LocationURL()},
 			{Rel: "self", Type: "application/atom+xml", Href: in.FeedURL("atom")},
 		},
 		Updated: in.Updated.UTC().Format(time.RFC3339),
-		Author:  author{Name: in.Chapter.Name, URI: in.ChapterURL()},
+		Author:  author{Name: in.Location.Name, URI: in.LocationURL()},
 	}
 	for _, e := range in.Listing.All() {
 		en := entry{Title: EntryTitle(e),
-			ID:      "tag:" + UIDDomain + "," + tagDate + ":" + in.Chapter.Slug + "/event/" + e.ID,
+			ID:      "tag:" + UIDDomain + "," + tagDate + ":" + in.Location.Slug + "/event/" + e.ID,
 			Link:    link{Rel: "alternate", Type: "text/html", Href: in.EventURL(e)},
 			Updated: e.UpdatedAt.UTC().Format(time.RFC3339),
 			Summary: Summary(e, loc)}

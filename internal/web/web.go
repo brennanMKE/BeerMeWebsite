@@ -1,5 +1,5 @@
 // Package web serves the public site: the SPA shell with server-rendered
-// meta tags, every legacy feed and URL (PRD §4), images, and the chapter
+// meta tags, every legacy feed and URL (PRD §4), images, and the location
 // subdomains' atproto DID.
 package web
 
@@ -20,8 +20,8 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/feeds"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/mcpserver"
 )
 
@@ -74,15 +74,15 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /{slug}", s.slugOrFile)
-	mux.HandleFunc("GET /{slug}/{$}", s.chapter)
-	mux.HandleFunc("GET /{slug}/{file}", s.chapterFile)
+	mux.HandleFunc("GET /{slug}/{$}", s.location)
+	mux.HandleFunc("GET /{slug}/{file}", s.locationFile)
 	mux.HandleFunc("GET /{slug}/events/{file}", s.eventICS)
 	mux.HandleFunc("/", s.notFound)
 	return s.hosts(s.headers(mux))
 }
 
-// hosts answers chapter subdomains (sf.beerbeerbeer.me): the atproto DID
-// that verifies the Bluesky handle, and a redirect to the chapter for
+// hosts answers location subdomains (sf.beerbeerbeer.me): the atproto DID
+// that verifies the Bluesky handle, and a redirect to the location for
 // anything else.
 func (s *Server) hosts(next http.Handler) http.Handler {
 	main := hostOf(s.BaseURL)
@@ -94,7 +94,7 @@ func (s *Server) hosts(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		c, err := s.Site.Store.ChapterBySlug(r.Context(), sub)
+		c, err := s.Site.Store.LocationBySlug(r.Context(), sub)
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -173,22 +173,22 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		map[string]any{"view": "home", "home": h}))
 }
 
-func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
+func (s *Server) location(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Site.Page(r.Context(), r.PathValue("slug"))
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	in := feeds.Input{BaseURL: s.BaseURL, Chapter: p.Model, Listing: p.Listing, Updated: p.Updated}
-	s.html(w, http.StatusOK, page(s.shell(), chapterMeta(s.BaseURL, p), noscriptChapter(p, in),
-		map[string]any{"view": "chapter", "page": p}))
+	in := feeds.Input{BaseURL: s.BaseURL, Location: p.Model, Listing: p.Listing, Updated: p.Updated}
+	s.html(w, http.StatusOK, page(s.shell(), locationMeta(s.BaseURL, p), noscriptLocation(p, in),
+		map[string]any{"view": "location", "page": p}))
 }
 
 // slugOrFile redirects /sf to /sf/, or serves a top-level file such as
 // /favicon.ico.
 func (s *Server) slugOrFile(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	if _, err := s.Site.Store.ChapterBySlug(r.Context(), slug); err == nil {
+	if _, err := s.Site.Store.LocationBySlug(r.Context(), slug); err == nil {
 		http.Redirect(w, r, "/"+slug+"/", http.StatusMovedPermanently)
 		return
 	}
@@ -221,8 +221,8 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, time.Time{}, f.(io.ReadSeeker))
 }
 
-// chapterFeeds are the per-chapter URLs, /{slug}/{name}.
-var chapterFeeds = map[string]feedKind{
+// locationFeeds are the per-location URLs, /{slug}/{name}.
+var locationFeeds = map[string]feedKind{
 	"ical": feedICal, "rss": feedRSS, "atom": feedAtom,
 	"events": feedFragment, "events.json": feedJSON,
 }
@@ -237,14 +237,14 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	s.html(w, http.StatusOK, page(s.shell(), m, "", map[string]any{"view": "admin", "me": s.Auth.Me(r)}))
 }
 
-// chapterFile serves a chapter's feeds, or redirects an old image path.
-func (s *Server) chapterFile(w http.ResponseWriter, r *http.Request) {
+// locationFile serves a location's feeds, or redirects an old image path.
+func (s *Server) locationFile(w http.ResponseWriter, r *http.Request) {
 	if r.PathValue("slug") == "admin" && s.Auth != nil {
 		// /admin/<anything>: the app's own routes, behind sign-in.
 		s.Auth.Require(http.HandlerFunc(s.admin)).ServeHTTP(w, r)
 		return
 	}
-	if kind, ok := chapterFeeds[r.PathValue("file")]; ok {
+	if kind, ok := locationFeeds[r.PathValue("file")]; ok {
 		s.feed(kind)(w, r)
 		return
 	}
@@ -276,7 +276,7 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, chapters.ErrNotFound) {
+	if errors.Is(err, locations.ErrNotFound) {
 		s.notFound(w, r)
 		return
 	}
@@ -309,7 +309,7 @@ func (s *Server) feed(kind feedKind) http.HandlerFunc {
 			s.fail(w, r, err)
 			return
 		}
-		in := feeds.Input{BaseURL: s.BaseURL, Chapter: p.Model, Listing: p.Listing, Updated: p.Updated}
+		in := feeds.Input{BaseURL: s.BaseURL, Location: p.Model, Listing: p.Listing, Updated: p.Updated}
 		var b bytes.Buffer
 		switch kind {
 		case feedICal:
@@ -350,7 +350,7 @@ func (s *Server) eventICS(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, e := range p.Events {
 		if e.ID == id {
-			in := feeds.Input{BaseURL: s.BaseURL, Chapter: p.Model, Listing: p.Listing, Updated: p.Updated}
+			in := feeds.Input{BaseURL: s.BaseURL, Location: p.Model, Listing: p.Listing, Updated: p.Updated}
 			var b bytes.Buffer
 			if err := feeds.ICalEvent(&b, in, e); err != nil {
 				s.fail(w, r, err)

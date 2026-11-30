@@ -1,5 +1,5 @@
 <!--
-  Settings, for admin organizers: the chapter's Bluesky and Mastodon
+  Settings, for admin organizers: the location's Bluesky and Mastodon
   accounts, the switch that pauses all posting, and the post templates and
   hashtags. Credentials are write-only: the form never shows a saved app
   password or token, and leaving the field blank keeps it.

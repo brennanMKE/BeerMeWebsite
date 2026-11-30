@@ -23,8 +23,8 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/admin"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
-	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
+	"github.com/brennanMKE/BeerMeWebsite/internal/locations"
 	"github.com/brennanMKE/BeerMeWebsite/internal/testdb"
 )
 
@@ -67,9 +67,9 @@ func setup(t *testing.T) *harness {
 	t.Helper()
 	pool := testdb.New(t)
 	ctx := context.Background()
-	store := &chapters.Store{Pool: pool}
+	store := &locations.Store{Pool: pool}
 	as := &assets.Service{Provider: memory.New(), Template: bucket.Baseline("https://x"), Prefix: "beerme-test-",
-		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: store, Pool: pool}
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Locations: store, Pool: pool}
 	if err := legacy.Import(ctx, pool, as, "../admin/testdata/old", slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func setup(t *testing.T) *harness {
 	h.s = &Service{Pool: pool, Store: store, BaseURL: "https://www.beerbeerbeer.me", Sealer: sealer,
 		Images: AssetImages{as}, Log: slog.New(slog.NewTextHandler(h.logs, nil)), Now: h.now}
 	h.admin = &admin.Service{Pool: pool, Store: store, Assets: as, BaseURL: "https://www.beerbeerbeer.me", Hooks: h.s}
-	if err := pool.QueryRow(ctx, `SELECT id FROM chapters WHERE slug = 'sf'`).Scan(&h.chID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT id FROM locations WHERE slug = 'sf'`).Scan(&h.chID); err != nil {
 		t.Fatal(err)
 	}
 	for _, o := range []struct {
@@ -104,8 +104,8 @@ func (h *harness) connect(network, account, service, secret string) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	if _, err := h.pool.Exec(context.Background(), `INSERT INTO social_connections (chapter_id, network, account, service, sealed)
-		VALUES ($1, $2, $3, $4, $5) ON CONFLICT (chapter_id, network) DO UPDATE SET account = $3, service = $4, sealed = $5`,
+	if _, err := h.pool.Exec(context.Background(), `INSERT INTO social_connections (location_id, network, account, service, sealed)
+		VALUES ($1, $2, $3, $4, $5) ON CONFLICT (location_id, network) DO UPDATE SET account = $3, service = $4, sealed = $5`,
 		h.chID, network, account, service, sealed); err != nil {
 		h.t.Fatal(err)
 	}

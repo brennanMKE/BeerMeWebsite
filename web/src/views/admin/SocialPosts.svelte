@@ -90,7 +90,7 @@
   async function send(p: Post) {
     const ok = await ask({
       title: `Post to ${networkName[p.network]} now?`,
-      body: `The ${kindName[p.kind].toLowerCase()} goes to the chapter's ${networkName[p.network]} account within seconds.` +
+      body: `The ${kindName[p.kind].toLowerCase()} goes to the location's ${networkName[p.network]} account within seconds.` +
         (dirty(p) ? ' Your changes to the text are saved first.' : '') + ' A post is never sent twice.',
       confirm: 'Post now',
     });
