@@ -127,7 +127,9 @@ func deriveKey(root, purpose string) []byte {
 }
 
 // Routes mounts the relying-party endpoints.
-func (a *Auth) Routes(mux *http.ServeMux) {
+func (a *Auth) Routes(mux interface {
+	HandleFunc(string, func(http.ResponseWriter, *http.Request))
+}) {
 	ready := func(h func(*state) http.Handler) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			st := a.state.Load()

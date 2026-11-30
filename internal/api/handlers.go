@@ -10,7 +10,9 @@ import (
 )
 
 // Routes mounts the public JSON API.
-func (s *Site) Routes(mux *http.ServeMux, log *slog.Logger) {
+func (s *Site) Routes(mux interface {
+	HandleFunc(string, func(http.ResponseWriter, *http.Request))
+}, log *slog.Logger) {
 	mux.HandleFunc("GET /api/locations", func(w http.ResponseWriter, r *http.Request) {
 		h, err := s.Home(r.Context())
 		write(w, log, h, err)

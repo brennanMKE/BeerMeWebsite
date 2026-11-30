@@ -55,7 +55,7 @@ var Methods = []string{http.MethodGet, http.MethodPost, http.MethodPatch, http.M
 
 // Mount registers h for every method under Prefix on mux. A pattern with no
 // method would conflict with the site's catch-all.
-func Mount(mux *http.ServeMux, h http.Handler) {
+func Mount(mux interface{ Handle(string, http.Handler) }, h http.Handler) {
 	for _, m := range Methods {
 		mux.Handle(m+" "+Prefix, h)
 	}

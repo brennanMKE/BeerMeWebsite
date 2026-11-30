@@ -52,7 +52,7 @@ const adminInstructions = `Beer Beer Beer Me organizer tools for location events
 	`Before publishing, duplicating or uploading for the first time, read guide (topics: publishing, duplicate, times, images, errors).`
 
 // Mount registers h at path for the methods Streamable HTTP uses.
-func Mount(mux *http.ServeMux, path string, h http.Handler) {
+func Mount(mux interface{ Handle(string, http.Handler) }, path string, h http.Handler) {
 	for _, m := range []string{http.MethodPost, http.MethodGet, http.MethodDelete} {
 		mux.Handle(m+" "+path, h)
 	}

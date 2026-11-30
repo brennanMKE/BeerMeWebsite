@@ -40,9 +40,24 @@ type Server struct {
 	API, PublicMCP, AdminMCP http.Handler
 }
 
+// Mux is where routes are registered: an *http.ServeMux, or a test's
+// recorder of patterns.
+type Mux interface {
+	Handle(pattern string, handler http.Handler)
+	HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request))
+}
+
 // Handler builds the routes, wrapped in the host router and headers.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	s.routes(mux)
+	return s.hosts(s.headers(mux))
+}
+
+// routes registers every route. Each literal first path segment must be in
+// locations.Reserved, so no location's slug can shadow it
+// (TestReservedRoutes).
+func (s *Server) routes(mux Mux) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.Site.Store.Pool.Ping(r.Context()); err != nil {
 			http.Error(w, "db unavailable", http.StatusServiceUnavailable)
@@ -78,7 +93,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{slug}/{file}", s.locationFile)
 	mux.HandleFunc("GET /{slug}/events/{file}", s.eventICS)
 	mux.HandleFunc("/", s.notFound)
-	return s.hosts(s.headers(mux))
 }
 
 // hosts answers location subdomains (sf.beerbeerbeer.me): the atproto DID
