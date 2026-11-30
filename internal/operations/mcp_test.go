@@ -176,12 +176,16 @@ func TestRegistryRules(t *testing.T) {
 	h := setup(t)
 	op, _ := h.reg.Lookup("list_events")
 	bad := map[string]func(o *apiv1.Operation){
-		"public write":          func(o *apiv1.Operation) { o.Name, o.Method = "x1", http.MethodPost },
-		"public under admin":    func(o *apiv1.Operation) { o.Name, o.Path = "x2", "/api/v1/admin/chapters/{slug}/events" },
-		"admin outside admin":   func(o *apiv1.Operation) { o.Name, o.Access, o.Scope = "x3", apiv1.Scoped, apikeys.EventsRead },
-		"write with read scope": func(o *apiv1.Operation) { o.Name, o.Path, o.Method, o.Access, o.Scope = "x4", "/api/v1/admin/x/{slug}", http.MethodPost, apiv1.Scoped, apikeys.EventsRead },
-		"unknown scope":         func(o *apiv1.Operation) { o.Name, o.Path, o.Access, o.Scope = "x5", "/api/v1/admin/y/{slug}", apiv1.Scoped, "events:delete" },
-		"duplicate name":        func(o *apiv1.Operation) { o.Path = "/api/v1/z/{slug}" },
+		"public write":        func(o *apiv1.Operation) { o.Name, o.Method = "x1", http.MethodPost },
+		"public under admin":  func(o *apiv1.Operation) { o.Name, o.Path = "x2", "/api/v1/admin/chapters/{slug}/events" },
+		"admin outside admin": func(o *apiv1.Operation) { o.Name, o.Access, o.Scope = "x3", apiv1.Scoped, apikeys.EventsRead },
+		"write with read scope": func(o *apiv1.Operation) {
+			o.Name, o.Path, o.Method, o.Access, o.Scope = "x4", "/api/v1/admin/x/{slug}", http.MethodPost, apiv1.Scoped, apikeys.EventsRead
+		},
+		"unknown scope": func(o *apiv1.Operation) {
+			o.Name, o.Path, o.Access, o.Scope = "x5", "/api/v1/admin/y/{slug}", apiv1.Scoped, "events:delete"
+		},
+		"duplicate name": func(o *apiv1.Operation) { o.Path = "/api/v1/z/{slug}" },
 	}
 	for name, f := range bad {
 		o := op

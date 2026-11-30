@@ -211,9 +211,9 @@ func TestValidation(t *testing.T) {
 		t.Errorf("unknown field message: %q", p.Error.Message)
 	}
 	for path, want := range map[string]int{
-		"/api/v1/admin/events/not-a-uuid/publish":                         404,
+		"/api/v1/admin/events/not-a-uuid/publish":                           404,
 		"/api/v1/admin/events/00000000-0000-4000-8000-000000000000/explode": 404,
-		"/api/v1/admin/chapters/nowhere/events":                           404,
+		"/api/v1/admin/chapters/nowhere/events":                             404,
 	} {
 		if r := h.do("POST", path, s, nil); r.Code != want {
 			t.Errorf("POST %s = %d %s", path, r.Code, r.Body)

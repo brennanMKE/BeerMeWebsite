@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
+	"github.com/brennanMKE/BeerMeWebsite/internal/apiv1"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
 	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"

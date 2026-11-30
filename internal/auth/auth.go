@@ -367,4 +367,3 @@ func (a *Auth) SessionOrganizer(r *http.Request) (*Organizer, int, string) {
 	}
 	return o, 0, ""
 }
-

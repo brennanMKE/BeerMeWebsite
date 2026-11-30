@@ -58,22 +58,22 @@ type ChapterDetail struct {
 // PublicEvent is a public event. A compact one (a list's default) has
 // only id, title, status, startsAt, when, venueName and url.
 type PublicEvent struct {
-	ID        string      `json:"id"`
-	Title     string      `json:"title"`
-	Status    string      `json:"status" jsonschema:"published or cancelled"`
-	StartsAt  string      `json:"startsAt" jsonschema:"RFC 3339 in the chapter's zone"`
-	When      string      `json:"when" jsonschema:"e.g. Tuesday, 12/8, 6PM"`
-	VenueName string      `json:"venueName,omitempty"`
-	URL       string      `json:"url" jsonschema:"the event on the chapter page"`
-	EndsAt    string      `json:"endsAt,omitempty"`
-	Date      string      `json:"date,omitempty" jsonschema:"e.g. Tuesday, December 8, 2026"`
-	TimeRange string      `json:"timeRange,omitempty"`
-	Venue     *api.Venue  `json:"venue,omitempty"`
-	ICS       string      `json:"ics,omitempty" jsonschema:"this event alone, to add to a calendar"`
-	Luma      string      `json:"luma,omitempty" jsonschema:"RSVP on Luma"`
-	Notes     string      `json:"notes,omitempty"`
-	Banner    *Image      `json:"banner,omitempty"`
-	Photo     *Image      `json:"photo,omitempty"`
+	ID        string     `json:"id"`
+	Title     string     `json:"title"`
+	Status    string     `json:"status" jsonschema:"published or cancelled"`
+	StartsAt  string     `json:"startsAt" jsonschema:"RFC 3339 in the chapter's zone"`
+	When      string     `json:"when" jsonschema:"e.g. Tuesday, 12/8, 6PM"`
+	VenueName string     `json:"venueName,omitempty"`
+	URL       string     `json:"url" jsonschema:"the event on the chapter page"`
+	EndsAt    string     `json:"endsAt,omitempty"`
+	Date      string     `json:"date,omitempty" jsonschema:"e.g. Tuesday, December 8, 2026"`
+	TimeRange string     `json:"timeRange,omitempty"`
+	Venue     *api.Venue `json:"venue,omitempty"`
+	ICS       string     `json:"ics,omitempty" jsonschema:"this event alone, to add to a calendar"`
+	Luma      string     `json:"luma,omitempty" jsonschema:"RSVP on Luma"`
+	Notes     string     `json:"notes,omitempty"`
+	Banner    *Image     `json:"banner,omitempty"`
+	Photo     *Image     `json:"photo,omitempty"`
 }
 
 // PublicVenue is a bar that has hosted a public event.

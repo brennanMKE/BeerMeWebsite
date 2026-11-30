@@ -157,7 +157,9 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 	transition := func(name, action, summary, public string) apiv1.Operation {
 		return apiv1.Define(with(op(name, post, "/api/v1/admin/events/{id}/"+action, apikeys.EventsWrite, summary),
 			func(o *apiv1.Operation) { o.PublicEffect = public }),
-			func(ctx context.Context, in adminEventIn) (admin.EventView, error) { return a.Transition(ctx, in.ID, action) })
+			func(ctx context.Context, in adminEventIn) (admin.EventView, error) {
+				return a.Transition(ctx, in.ID, action)
+			})
 	}
 	return []apiv1.Operation{
 		apiv1.Define(apiv1.Operation{Name: "whoami", Method: get, Path: "/api/v1/admin/me", Access: apiv1.AnyCaller,
@@ -182,7 +184,10 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 			func(ctx context.Context, in adminEventIn) (admin.EventView, error) { return a.Event(ctx, in.ID) }),
 		apiv1.Define(with(op("create_event", post, "/api/v1/admin/chapters/{slug}/events", apikeys.EventsWrite,
 			"Create a draft event: date and a venue (venueId or newVenue); times default to the chapter's."),
-			func(o *apiv1.Operation) { o.Status = http.StatusCreated; o.Description = "Private until publish_event." }),
+			func(o *apiv1.Operation) {
+				o.Status = http.StatusCreated
+				o.Description = "Private until publish_event."
+			}),
 			func(ctx context.Context, in createEventIn) (admin.EventView, error) {
 				return a.CreateEvent(ctx, in.Slug, in.EventInput)
 			}),
@@ -280,11 +285,15 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 		apiv1.Define(with(op("invite_organizer", post, "/api/v1/admin/organizers", apikeys.OrganizersAdmin,
 			"Invite an organizer by email; their first sign-in with it joins."),
 			func(o *apiv1.Operation) { o.Status = http.StatusCreated }),
-			func(ctx context.Context, in admin.Invite) (admin.OrganizerView, error) { return a.InviteOrganizer(ctx, in) }),
+			func(ctx context.Context, in admin.Invite) (admin.OrganizerView, error) {
+				return a.InviteOrganizer(ctx, in)
+			}),
 		apiv1.Define(with(op("remove_organizer", del, "/api/v1/admin/organizers/{id}", apikeys.OrganizersAdmin,
 			"Remove an organizer: withdraws an invitation, or disables them and their API keys."),
 			func(o *apiv1.Operation) { o.Destructive = true }),
-			func(ctx context.Context, in organizerIn) (admin.RemoveResult, error) { return a.RemoveOrganizer(ctx, in.ID) }),
+			func(ctx context.Context, in organizerIn) (admin.RemoveResult, error) {
+				return a.RemoveOrganizer(ctx, in.ID)
+			}),
 
 		// ---- audit
 		apiv1.Define(op("list_audit_log", get, "/api/v1/admin/audit", apikeys.AuditRead,
