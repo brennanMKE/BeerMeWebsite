@@ -8,6 +8,7 @@ import (
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/apierr"
 	"github.com/brennanMKE/BeerMeWebsite/internal/audit"
+	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 )
 
 // ListVenues lists a chapter's venues by name, with how many events each
@@ -110,8 +111,25 @@ func (s *Service) UpdateVenue(ctx context.Context, id string, p VenuePatch) (Ven
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE events SET sequence = sequence + 1, updated_at = now() WHERE venue_id = $1`, id); err != nil {
+		rows, err := tx.Query(ctx, `UPDATE events SET sequence = sequence + 1, updated_at = now() WHERE venue_id = $1
+			RETURNING id, status`, id)
+		if err != nil {
 			return err
+		}
+		type ev struct{ id, status string }
+		evs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ev, error) {
+			var e ev
+			return e, r.Scan(&e.id, &e.status)
+		})
+		if err != nil {
+			return err
+		}
+		for _, e := range evs {
+			if e.status != chapters.Draft {
+				if err := s.hook(ctx, tx, e.id, "update"); err != nil {
+					return err
+				}
+			}
 		}
 		return audit.Write(ctx, tx, "venue.updated", "venue:"+id, map[string]any{"name": in.Name})
 	})

@@ -31,6 +31,23 @@ type Service struct {
 	Assets  *assets.Service // images; nil refuses uploads
 	BaseURL string
 	Now     func() time.Time // nil is time.Now
+	// Hooks hears about every edit and status change inside its
+	// transaction: social posting keeps the event's posts in step. Nil is none.
+	Hooks Hooks
+}
+
+// Hooks is told of a change to an event inside the transaction making it;
+// an error rolls the change back. action is publish, unpublish, cancel,
+// reinstate or update.
+type Hooks interface {
+	EventChanged(ctx context.Context, tx pgx.Tx, eventID, action string) error
+}
+
+func (s *Service) hook(ctx context.Context, tx pgx.Tx, id, action string) error {
+	if s.Hooks == nil {
+		return nil
+	}
+	return s.Hooks.EventChanged(ctx, tx, id, action)
 }
 
 func (s *Service) now() time.Time {
@@ -527,6 +544,9 @@ func (s *Service) UpdateEvent(ctx context.Context, id string, in EventInput) (Ev
 			WHERE id = $1`, id, venueID, f.Title, starts, ends, f.BannerID, f.PhotoID, f.Notes, f.LumaURL); err != nil {
 			return err
 		}
+		if err := s.hook(ctx, tx, id, "update"); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, "event.updated", "event:"+id, map[string]any{
 			"before": map[string]any{"title": before.Title, "starts_at": before.StartsAt},
 			"after":  map[string]any{"title": f.Title, "starts_at": starts}})
@@ -572,6 +592,9 @@ func (s *Service) Transition(ctx context.Context, id, action string) (EventView,
 			return apierr.Conflict("A %s event can't be %s: %s.", e.Status, t.past, t.hint)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE events SET `+t.sql+`, sequence = sequence + 1, updated_at = now() WHERE id = $1`, id); err != nil {
+			return err
+		}
+		if err := s.hook(ctx, tx, id, action); err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, "event."+action, "event:"+id, map[string]any{"title": e.Title, "from": e.Status})
