@@ -2,7 +2,7 @@
 
 **Status:** Draft, ready to build. No code written.
 **Written:** 2026-11-29
-**Replaces:** the static site in `~/Developer/brennanMKE/beerbeerbeer.me` plus the Apache CGI scripts that generate its feeds.
+**Replaces:** the static site in `~/Developer/brennanMKE/beerbeerbeer.me` (copied into [`legacy/`](legacy/) in this repo) plus the Apache CGI scripts that generate its feeds.
 
 ## 1. Summary
 
@@ -164,7 +164,7 @@ Follow Agora's pattern (`~/Developer/Kolonnade/Agora/internal/assets`, `internal
 - `process/image` produces display sizes (banner, card, thumbnail, social) with private metadata (EXIF GPS) stripped; the original is kept untouched.
 - Served through the app at `/media/{asset}/{variant}` by Poikile's `serve` handler and its two-tier cache. Poikile never decides who may see an asset; the site's resolver allows any asset attached to a published event or location, and organizers for anything else.
 - Long `Cache-Control` with content-hashed URLs for public images, so Apache or a CDN can cache them.
-- **Migration**: import every image in the old `sf/` directory (banners, photos, profile) into the SF bucket, attach them to the right events and location, and 301 the old paths. The oversized `banner (too big).png` is not migrated.
+- **Migration**: import every image in `legacy/sf/` (banners, photos, profile) into the SF bucket, attach them to the right events and location, and 301 the old paths. The oversized `banner (too big).png` is not migrated.
 
 ## 6. Architecture
 
@@ -241,8 +241,8 @@ Event start and end are stored as `timestamptz`, computed from the location's lo
 
 ## 7. Migration and cutover
 
-1. Import `sf/events.json` (13 events, Trick Dog 2025-01-14 through Crafty Fox 2026-11-10) as published SF events, creating venues from `location`, `address`, `yelp`.
-2. Import images from the old `sf/` and `images/` directories into Poikile and attach them.
+1. Import `legacy/sf/events.json` (13 events, Trick Dog 2025-01-14 through Crafty Fox 2026-11-10) as published SF events, creating venues from `location`, `address`, `yelp`.
+2. Import images from `legacy/sf/` and `legacy/images/` into Poikile and attach them.
 3. Store the Bluesky DID and connect the Bluesky app password; create and connect the Mastodon account.
 4. Run the new binary beside Apache's CGI on a staging host name; diff the feeds against the old ones (same events, same times).
 5. Switch Apache's `www.beerbeerbeer.me` vhost to proxy to the Go app. Keep `sf.beerbeerbeer.me/.well-known/atproto-did` working before, during and after.

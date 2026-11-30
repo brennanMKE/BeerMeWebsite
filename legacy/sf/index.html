@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SF Beer - San Francisco</title>
+    
+    <meta property="og:title" content="SF Beer">
+    <meta property="og:description" content="A monthly social for Swift developers. Or anyone really. To drink beer. Location changes every month.">
+    <meta property="og:site_name" content="SF Beer">
+    <meta name="author" content="Beer Beer Beer Me">
+    <meta property="og:image" content="https://www.beerbeerbeer.me/sf/banner-crafty-fox.jpg">
+    <meta property="og:url" content="https://www.beerbeerbeer.me/sf/">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="SF Beer">
+    <meta name="twitter:description" content="A monthly social for Swift developers. Or anyone really. To drink beer. Location changes every month.">
+    <meta name="twitter:image" content="https://www.beerbeerbeer.me/sf/banner-crafty-fox.jpg">
+    
+    <link rel="alternate" type="text/calendar" title="SF Beer iCal" href="webcal://www.beerbeerbeer.me/sf/ical" />
+    <link rel="alternate" type="application/rss+xml" title="SF Beer RSS" href="https://www.beerbeerbeer.me/sf/rss" />
+    <link rel="alternate" type="application/atom+xml" title="SF Beer Atom" href="https://www.beerbeerbeer.me/sf/atom" />
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            text-align: center;
+            background-color: #f8f8f8;
+        }
+        .banner {
+            width: 100%;
+            height: 40vh;
+            background: url('https://www.beerbeerbeer.me/sf/banner-crafty-fox.jpg') no-repeat center center;
+            background-size: cover;
+        }
+        .profile {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            border: 5px solid white;
+            margin: -75px auto 20px;
+            display: block;
+            background: url('https://www.beerbeerbeer.me/sf/crafty-fox-drink.jpg') no-repeat center center;
+            background-size: cover;
+        }
+        .content {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background: white;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+        }
+        .feed-icons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .feed-icons a {
+            text-decoration: none;
+        }
+        .feed-icons img {
+            width: 40px;
+            height: 40px;
+        }
+
+        .events {
+            list-style-type: none; /* Removes bullets */
+            padding: 0;
+            text-align: left; /* Aligns text to the left */
+            max-width: 310px; /* Restricts width for readability */
+            margin: 0 auto; /* Centers content */
+        }
+
+        .events li {
+            padding: 10px 0;
+            border-bottom: 1px solid #ddd; /* Subtle separator */
+        }
+
+        .events li:last-child {
+            border-bottom: none; /* Removes border for last item */
+        }
+
+        .events a {
+            color: #007bff; /* Styled link color */
+            text-decoration: none; /* Removes underline */
+        }
+
+        .events a:hover {
+            text-decoration: underline; /* Adds underline on hover */
+        }
+
+        /* Responsive Design for Mobile */
+        @media (max-width: 250px) {
+            .events {
+                max-width: 100%; /* Uses full width on smaller screens */
+                padding: 0 10px; /* Adds some padding */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="banner"></div>
+    <div class="content">
+        <div class="profile"></div>
+        <h1>SF Beer</h1>
+        <p>A monthly social for Swift developers. Or anyone really. To drink beer. Location changes every month.</p>
+
+        <!-- Feed Icons -->
+        <div class="feed-icons">
+            <a href="webcal://www.beerbeerbeer.me/sf/ical" title="Subscribe via iCal">
+                <img src="https://www.beerbeerbeer.me/images/ical.png" alt="iCal">
+            </a>
+            <a href="https://www.beerbeerbeer.me/sf/rss" title="Subscribe via RSS">
+                <img src="https://www.beerbeerbeer.me/images/rss.png" alt="RSS">
+            </a>
+            <a href="https://www.beerbeerbeer.me/sf/atom" title="Subscribe via Atom">
+                <img src="https://www.beerbeerbeer.me/images/atom.png" alt="Atom">
+            </a>
+            <a href="https://bsky.app/profile/sf.beerbeerbeer.me" title="Follow on Bluesky">
+                <img src="https://www.beerbeerbeer.me/images/bluesky.png" alt="Bluesky">
+            </a>
+        </div>
+
+        <!-- Events Listing -->
+        <!--#include virtual="/sf/events" -->
+    </div>
+</body>
+</html>
