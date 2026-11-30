@@ -1,18 +1,194 @@
-/* The look of the original beerbeerbeer.me pages. */
+/* The look of the original beerbeerbeer.me pages, in light and dark.
+
+   Every color is a token here. The light values are the old site's exact
+   colors; the dark ones keep text, badges and buttons at WCAG AA (4.5:1) or
+   better. The theme follows the system unless <html data-theme> is set
+   (public/theme.js, applied before paint, from localStorage "theme"). The
+   dark block appears twice, for the media query and for the forced theme:
+   keep the two in sync. */
+:root {
+  color-scheme: light dark;
+  --bg: #f8f8f8;
+  --surface: white;
+  --text: #222;
+  --text-2: #555;
+  --muted: #666;
+  --muted-2: #777;
+  --muted-3: #888;
+  --muted-4: #999;
+  --border: #e5e5e5;
+  --rule: #ddd;
+  --divider: #eee;
+  --input-border: #bbb;
+  --dashed-border: #ccc;
+  --sunken: #eee;
+  --placeholder: #ddd;
+  --tile-bg: #f2f2f2;
+  --code-bg: #f4f4f4;
+  --empty-bg: #fafafa;
+  --link: #007bff;
+  --link-hover: #007bff;
+  --accent: #007bff;
+  --primary-bg: #007bff;
+  --primary-bg-hover: #0066d6;
+  --on-primary: white;
+  --focus-ring: #0056b3;
+  --highlight-warm: #fffdf6;
+  --highlight-blue: #eef5ff;
+  --highlight-blue-faint: #f8fbff;
+  --highlight-blue-border: #cfe2ff;
+  --row-hover: #f6f9ff;
+  --eyebrow: #a06a00;
+  --success: #1d6b34;
+  --success-bg: #e3f6e8;
+  --success-hover-bg: #eef8f1;
+  --success-border: #b7e0c2;
+  --success-strong: #14522a;
+  --danger: #9b1c1c;
+  --danger-bg: #fde8e8;
+  --danger-hover-bg: #fdf1f1;
+  --danger-solid-bg: #9b1c1c;
+  --on-danger: white;
+  --warn: #8a5a00;
+  --warn-bg: #fff3d6;
+  --warn-strong: #5c3c00;
+  --info: #0b4fa8;
+  --info-bg: #e7f0ff;
+  --shadow-card: 0 0 10px rgba(0, 0, 0, 0.1);
+  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.18);
+  --shadow-dialog: 0 8px 30px rgba(0, 0, 0, 0.3);
+  --backdrop: rgba(0, 0, 0, 0.45);
+  --mono-icon-filter: none;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #141414;
+    --surface: #1f1f1f;
+    --text: #e8e8e8;
+    --text-2: #c4c4c4;
+    --muted: #b0b0b0;
+    --muted-2: #a6a6a6;
+    --muted-3: #9e9e9e;
+    --muted-4: #969696;
+    --border: #353535;
+    --rule: #353535;
+    --divider: #2e2e2e;
+    --input-border: #6e6e6e;
+    --dashed-border: #555;
+    --sunken: #2c2c2c;
+    --placeholder: #2a2a2a;
+    --tile-bg: #2a2a2a;
+    --code-bg: #2a2a2a;
+    --empty-bg: #1b1b1b;
+    --link: #5aa9ff;
+    --link-hover: #8cc4ff;
+    --accent: #5aa9ff;
+    --primary-bg: #1f6fd1;
+    --primary-bg-hover: #1a5fb4;
+    --on-primary: white;
+    --focus-ring: #8cc4ff;
+    --highlight-warm: #25221a;
+    --highlight-blue: #1a2a3f;
+    --highlight-blue-faint: #1b2230;
+    --highlight-blue-border: #2f4f7a;
+    --row-hover: #1d2533;
+    --eyebrow: #f0b44c;
+    --success: #6fd08c;
+    --success-bg: #173a24;
+    --success-hover-bg: #15291c;
+    --success-border: #2f6b44;
+    --success-strong: #a8e6bb;
+    --danger: #ff8a8a;
+    --danger-bg: #3d1a1a;
+    --danger-hover-bg: #2e1717;
+    --danger-solid-bg: #9b1c1c;
+    --on-danger: white;
+    --warn: #f0b44c;
+    --warn-bg: #3a2c0d;
+    --warn-strong: #f5d08a;
+    --info: #9cc8ff;
+    --info-bg: #1a2a40;
+    --shadow-card: 0 0 10px rgba(0, 0, 0, 0.5);
+    --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.6);
+    --shadow-dialog: 0 8px 30px rgba(0, 0, 0, 0.7);
+    --backdrop: rgba(0, 0, 0, 0.65);
+    --mono-icon-filter: invert(0.9);
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #141414;
+  --surface: #1f1f1f;
+  --text: #e8e8e8;
+  --text-2: #c4c4c4;
+  --muted: #b0b0b0;
+  --muted-2: #a6a6a6;
+  --muted-3: #9e9e9e;
+  --muted-4: #969696;
+  --border: #353535;
+  --rule: #353535;
+  --divider: #2e2e2e;
+  --input-border: #6e6e6e;
+  --dashed-border: #555;
+  --sunken: #2c2c2c;
+  --placeholder: #2a2a2a;
+  --tile-bg: #2a2a2a;
+  --code-bg: #2a2a2a;
+  --empty-bg: #1b1b1b;
+  --link: #5aa9ff;
+  --link-hover: #8cc4ff;
+  --accent: #5aa9ff;
+  --primary-bg: #1f6fd1;
+  --primary-bg-hover: #1a5fb4;
+  --on-primary: white;
+  --focus-ring: #8cc4ff;
+  --highlight-warm: #25221a;
+  --highlight-blue: #1a2a3f;
+  --highlight-blue-faint: #1b2230;
+  --highlight-blue-border: #2f4f7a;
+  --row-hover: #1d2533;
+  --eyebrow: #f0b44c;
+  --success: #6fd08c;
+  --success-bg: #173a24;
+  --success-hover-bg: #15291c;
+  --success-border: #2f6b44;
+  --success-strong: #a8e6bb;
+  --danger: #ff8a8a;
+  --danger-bg: #3d1a1a;
+  --danger-hover-bg: #2e1717;
+  --danger-solid-bg: #9b1c1c;
+  --on-danger: white;
+  --warn: #f0b44c;
+  --warn-bg: #3a2c0d;
+  --warn-strong: #f5d08a;
+  --info: #9cc8ff;
+  --info-bg: #1a2a40;
+  --shadow-card: 0 0 10px rgba(0, 0, 0, 0.5);
+  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.6);
+  --shadow-dialog: 0 8px 30px rgba(0, 0, 0, 0.7);
+  --backdrop: rgba(0, 0, 0, 0.65);
+  --mono-icon-filter: invert(0.9);
+}
+
 body {
   font-family: Arial, Helvetica, sans-serif;
   margin: 0;
   padding: 0;
-  background-color: #f8f8f8;
-  color: #222;
+  background-color: var(--bg);
+  color: var(--text);
   text-align: center;
 }
 
 a {
-  color: #007bff;
+  color: var(--link);
   text-decoration: none;
 }
 a:hover {
+  color: var(--link-hover);
   text-decoration: underline;
 }
 
@@ -33,7 +209,7 @@ a:hover {
 }
 .events li {
   padding: 10px 0;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--rule);
 }
 .events li:last-child {
   border-bottom: none;

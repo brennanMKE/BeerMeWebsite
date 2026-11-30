@@ -199,7 +199,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #666;
+    color: var(--muted);
   }
   code {
     font-size: 12px;
@@ -208,13 +208,13 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
   .made {
     margin: 16px 0;
     padding: 14px 16px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fffdf6;
+    background: var(--highlight-warm);
   }
   .made h3 {
     margin-top: 0;
-    color: #8a5a00;
+    color: var(--warn);
   }
   .secret {
     display: flex;
@@ -224,7 +224,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     flex: 1;
     min-width: 0;
     padding: 8px;
-    border: 1px solid #bbb;
+    border: 1px solid var(--input-border);
     border-radius: 6px;
     font-family: ui-monospace, Menlo, monospace;
     font-size: 13px;
@@ -233,13 +233,13 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     min-height: 1em;
     margin: 4px 0 8px;
     font-size: 13px;
-    color: #1d6b34;
+    color: var(--success);
   }
   pre {
     margin: 4px 0 12px;
     padding: 10px;
     border-radius: 6px;
-    background: #f4f4f4;
+    background: var(--code-bg);
     font-size: 12px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -286,7 +286,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     align-items: center;
     gap: 8px;
     padding: 8px 6px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--divider);
   }
   .rows li.ended {
     opacity: 0.7;

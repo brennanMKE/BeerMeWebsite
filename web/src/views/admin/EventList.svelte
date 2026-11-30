@@ -181,12 +181,12 @@
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #666;
+    color: var(--muted);
   }
   .empty {
     margin: 24px 0 8px;
     padding: 24px 16px;
-    border: 1px dashed #ccc;
+    border: 1px dashed var(--dashed-border);
     border-radius: 10px;
     text-align: center;
   }
@@ -197,12 +197,12 @@
   .next {
     margin: 16px 0 0;
     padding: 14px 16px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fffdf6;
+    background: var(--highlight-warm);
   }
   .next.none {
-    background: #fafafa;
+    background: var(--empty-bg);
   }
   .eyebrow {
     margin: 0 0 8px;
@@ -210,7 +210,7 @@
     letter-spacing: 0.08em;
     font-size: 12px;
     font-weight: bold;
-    color: #8a5a00;
+    color: var(--warn);
   }
   .next-body {
     display: flex;
@@ -223,7 +223,7 @@
     flex: none;
     border-radius: 6px;
     object-fit: cover;
-    background: #eee;
+    background: var(--sunken);
   }
   .next-title {
     font-size: 22px;
@@ -251,7 +251,7 @@
     gap: 12px;
     margin-top: 12px;
     padding: 10px 16px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 10px;
   }
   .plan p {
@@ -270,7 +270,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--divider);
   }
   .rows li a {
     display: flex;
@@ -282,7 +282,7 @@
     color: inherit;
   }
   .rows li a:hover {
-    background: #f6f9ff;
+    background: var(--row-hover);
     text-decoration: none;
   }
   .rows img,
@@ -291,7 +291,7 @@
     height: 40px;
     object-fit: cover;
     border-radius: 4px;
-    background: #eee;
+    background: var(--sunken);
     flex: none;
   }
   .text {

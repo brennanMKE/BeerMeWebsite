@@ -21,6 +21,6 @@
   .cancelled a,
   .cancelled {
     text-decoration: line-through;
-    color: #888;
+    color: var(--muted-3);
   }
 </style>

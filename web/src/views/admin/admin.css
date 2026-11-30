@@ -1,12 +1,13 @@
 /* Shared pieces of the organizers' area, in the public site's look: Arial,
-   white rounded cards, #007bff links. Loaded with the admin chunk only. */
+   rounded cards, blue links, all colored by app.css's tokens. Loaded with
+   the admin chunk only. */
 .admin .button {
   display: inline-block;
   padding: 8px 14px;
-  border: 1px solid #007bff;
+  border: 1px solid var(--accent);
   border-radius: 6px;
-  background: white;
-  color: #007bff;
+  background: var(--surface);
+  color: var(--link);
   font: inherit;
   font-size: 14px;
   line-height: 1.2;
@@ -14,36 +15,43 @@
 }
 .admin .button:hover {
   text-decoration: none;
-  background: #eef5ff;
+  background: var(--highlight-blue);
 }
 .admin .button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .admin .button.primary {
-  background: #007bff;
-  color: white;
+  border-color: var(--primary-bg);
+  background: var(--primary-bg);
+  color: var(--on-primary);
 }
 .admin .button.primary:hover:not(:disabled) {
-  background: #0066d6;
+  background: var(--primary-bg-hover);
 }
 .admin .button.go {
-  border-color: #1d6b34;
-  color: #1d6b34;
+  border-color: var(--success);
+  color: var(--success);
 }
 .admin .button.go:hover:not(:disabled) {
-  background: #eef8f1;
+  background: var(--success-hover-bg);
 }
 .admin .button.danger {
-  border-color: #9b1c1c;
-  color: #9b1c1c;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 .admin .button.danger:hover:not(:disabled) {
-  background: #fdf1f1;
+  background: var(--danger-hover-bg);
 }
 .admin .button.danger.solid {
-  background: #9b1c1c;
-  color: white;
+  border-color: var(--danger-solid-bg);
+  background: var(--danger-solid-bg);
+  color: var(--on-danger);
+}
+/* Without this, .danger:hover's pale background wins and hides the white label. */
+.admin .button.danger.solid:hover:not(:disabled) {
+  background: var(--danger-solid-bg);
+  filter: brightness(0.9);
 }
 .admin .button.small {
   padding: 5px 10px;
@@ -52,7 +60,7 @@
 
 /* One visible focus ring everywhere, for keyboard use. */
 .admin :is(a, button, input, select, textarea, summary):focus-visible {
-  outline: 3px solid #0056b3;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -61,34 +69,34 @@
   flex: none;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #eee;
-  color: #555;
+  background: var(--sunken);
+  color: var(--text-2);
   font-size: 12px;
   font-weight: normal;
   text-transform: capitalize;
 }
 .admin .badge.published {
-  background: #e3f6e8;
-  color: #1d6b34;
+  background: var(--success-bg);
+  color: var(--success);
 }
 .admin .badge.cancelled {
-  background: #fde8e8;
-  color: #9b1c1c;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 .admin .badge.draft {
-  background: #fff3d6;
-  color: #8a5a00;
+  background: var(--warn-bg);
+  color: var(--warn);
 }
 
 .admin .muted {
-  color: #666;
+  color: var(--muted);
   font-size: 14px;
 }
 .admin .error {
-  color: #9b1c1c;
+  color: var(--danger);
 }
 .admin .warn {
-  color: #8a5a00;
+  color: var(--warn);
 }
 .admin .crumb {
   margin: 0 0 8px;
@@ -111,23 +119,23 @@
   box-sizing: border-box;
   margin-top: 4px;
   padding: 8px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--input-border);
   border-radius: 6px;
-  background: white;
+  background: var(--surface);
   color: inherit;
   font: inherit;
 }
 .admin .field [aria-invalid='true'] {
-  border-color: #9b1c1c;
-  box-shadow: 0 0 0 1px #9b1c1c;
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
 }
 .admin .field .msg {
   margin: 4px 0 0;
-  color: #666;
+  color: var(--muted);
   font-size: 13px;
 }
 .admin .field .msg.error {
-  color: #9b1c1c;
+  color: var(--danger);
 }
 .admin .field .msg:empty {
   display: none;

@@ -218,7 +218,7 @@
   .social {
     margin: 4px 0 14px;
     padding: 2px 14px 10px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
   h3 {
@@ -226,11 +226,11 @@
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #666;
+    color: var(--muted);
   }
   .post {
     padding: 8px 0 10px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--divider);
   }
   .head {
     display: flex;
@@ -252,11 +252,11 @@
   .count {
     margin: 4px 0 0;
     font-size: 13px;
-    color: #666;
+    color: var(--muted);
     text-align: right;
   }
   .count.error {
-    color: #9b1c1c;
+    color: var(--danger);
     font-weight: bold;
   }
   .schedule input {
@@ -274,22 +274,22 @@
     gap: 8px;
   }
   .badge.state-sent {
-    background: #e3f6e8;
-    color: #1d6b34;
+    background: var(--success-bg);
+    color: var(--success);
   }
   .badge.state-failed {
-    background: #fde8e8;
-    color: #9b1c1c;
+    background: var(--danger-bg);
+    color: var(--danger);
   }
   .badge.state-scheduled,
   .badge.state-sending {
-    background: #e7f0ff;
-    color: #0b4fa8;
+    background: var(--info-bg);
+    color: var(--info);
   }
   details {
     margin-top: 8px;
     font-size: 13px;
-    color: #555;
+    color: var(--text-2);
   }
   ul {
     margin: 4px 0;

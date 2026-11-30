@@ -94,8 +94,8 @@
     max-width: 680px;
     margin: 40px auto;
     padding: 20px 24px 28px;
-    background: white;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
     border-radius: 10px;
     text-align: left;
     box-sizing: border-box;
@@ -120,8 +120,8 @@
     margin-left: 6px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: #fff3d6;
-    color: #8a5a00;
+    background: var(--warn-bg);
+    color: var(--warn);
     font-size: 12px;
     font-weight: bold;
     vertical-align: middle;
@@ -138,12 +138,12 @@
   .tabs a[aria-current='page'] {
     color: inherit;
     font-weight: bold;
-    border-bottom: 2px solid #007bff;
+    border-bottom: 2px solid var(--accent);
   }
   .panel {
     margin: 8px 0 8px;
     padding-top: 16px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--divider);
   }
   /* Focused by script on navigation only; it is not a control. */
   .panel:focus {

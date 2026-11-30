@@ -37,9 +37,9 @@
     margin: 30px auto 10px;
     padding: 20px;
     max-width: 420px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fffdf6;
+    background: var(--highlight-warm);
   }
   .eyebrow {
     margin: 0;
@@ -47,7 +47,7 @@
     letter-spacing: 0.08em;
     font-size: 12px;
     font-weight: bold;
-    color: #a06a00;
+    color: var(--eyebrow);
   }
   h2 {
     margin: 6px 0 10px;
@@ -70,19 +70,20 @@
   .button {
     display: inline-block;
     padding: 8px 14px;
-    border: 1px solid #007bff;
+    border: 1px solid var(--accent);
     border-radius: 6px;
     font-size: 14px;
   }
   .button:hover {
     text-decoration: none;
-    background: #eef5ff;
+    background: var(--highlight-blue);
   }
   .button.primary {
-    background: #007bff;
-    color: white;
+    border-color: var(--primary-bg);
+    background: var(--primary-bg);
+    color: var(--on-primary);
   }
   .button.primary:hover {
-    background: #0066d6;
+    background: var(--primary-bg-hover);
   }
 </style>

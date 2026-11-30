@@ -6,6 +6,7 @@ package web
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -132,16 +134,38 @@ func hostOf(u string) string {
 	return strings.ToLower(h)
 }
 
-// csp allows only the site's own scripts, styles and images. Forms may also
-// post to the sign-in provider, because signing out can redirect there.
+// csp allows only the site's own scripts, styles and images, plus the
+// shell's inline scripts by hash (the theme script in web/index.html, which
+// must run before the first paint). Forms may also post to the sign-in
+// provider, because signing out can redirect there.
 func (s *Server) csp() string {
 	form := "'self'"
 	if s.Issuer != "" {
 		form += " " + s.Issuer
 	}
-	return "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " +
+	script := "'self'"
+	for _, h := range inlineScriptHashes(s.shell()) {
+		script += " " + h
+	}
+	return "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src " + script + "; " +
 		"connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; " +
 		"frame-ancestors 'none'; form-action " + form
+}
+
+// inlineScript is a bare <script> element: the only inline scripts the
+// shell has. The page data's <script type="application/json"> is not run,
+// so the CSP does not apply to it.
+var inlineScript = regexp.MustCompile(`(?s)<script>(.*?)</script>`)
+
+// inlineScriptHashes returns a CSP source ('sha256-...') for each inline
+// script in the shell, so a change to the script needs no change here.
+func inlineScriptHashes(shell []byte) []string {
+	var out []string
+	for _, m := range inlineScript.FindAllSubmatch(shell, -1) {
+		sum := sha256.Sum256(m[1])
+		out = append(out, "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
+	}
+	return out
 }
 
 func (s *Server) headers(next http.Handler) http.Handler {

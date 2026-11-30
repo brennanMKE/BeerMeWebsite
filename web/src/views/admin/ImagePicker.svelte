@@ -81,9 +81,9 @@
     width: 100%;
     margin-top: 4px;
     padding: 6px;
-    border: 1px solid #bbb;
+    border: 1px solid var(--input-border);
     border-radius: 6px;
-    background: white;
+    background: var(--surface);
     color: inherit;
     font: inherit;
     text-align: left;
@@ -103,11 +103,11 @@
   }
   .change {
     flex: none;
-    color: #007bff;
+    color: var(--link);
     font-size: 14px;
   }
   .none {
-    color: #666;
+    color: var(--muted);
   }
   .grid {
     display: grid;
@@ -122,7 +122,7 @@
     padding: 0;
     border: 3px solid transparent;
     border-radius: 6px;
-    background: #f2f2f2;
+    background: var(--tile-bg);
     cursor: pointer;
     aspect-ratio: 16 / 10;
     overflow: hidden;
@@ -135,10 +135,10 @@
     display: block;
   }
   .tile[aria-pressed='true'] {
-    border-color: #007bff;
+    border-color: var(--accent);
   }
   .none-tile {
-    color: #555;
+    color: var(--text-2);
   }
   .empty {
     grid-column: 1 / -1;

@@ -85,7 +85,7 @@
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #777;
+    color: var(--muted-2);
   }
   .note {
     margin: 4px 0 10px;
@@ -94,9 +94,9 @@
   /* A small copy of the location page, centred like the real one. */
   .page {
     overflow: hidden;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 10px;
-    background: white;
+    background: var(--surface);
     text-align: center;
   }
   .banner {
@@ -104,8 +104,8 @@
     align-items: center;
     justify-content: center;
     height: 110px;
-    background: #ddd;
-    color: #666;
+    background: var(--placeholder);
+    color: var(--muted);
     font-size: 13px;
   }
   .banner img {
@@ -119,18 +119,18 @@
     width: 72px;
     height: 72px;
     margin: -36px auto 0;
-    border: 4px solid white;
+    border: 4px solid var(--surface);
     border-radius: 50%;
-    background: #eee;
+    background: var(--sunken);
     object-fit: cover;
     position: relative;
   }
   .next {
     margin: 14px 14px 10px;
     padding: 16px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fffdf6;
+    background: var(--highlight-warm);
   }
   .eyebrow {
     margin: 0;
@@ -138,7 +138,7 @@
     letter-spacing: 0.08em;
     font-size: 12px;
     font-weight: bold;
-    color: #a06a00;
+    color: var(--eyebrow);
   }
   .heading {
     margin: 6px 0 10px;
@@ -156,7 +156,7 @@
     overflow-wrap: anywhere;
   }
   .blank {
-    color: #999;
+    color: var(--muted-4);
     font-style: italic;
   }
   .actions {
@@ -169,21 +169,22 @@
   .pill {
     display: inline-block;
     padding: 8px 14px;
-    border: 1px solid #007bff;
+    border: 1px solid var(--accent);
     border-radius: 6px;
-    color: #007bff;
+    color: var(--link);
     font-size: 14px;
   }
   a.pill:hover {
     text-decoration: none;
-    background: #eef5ff;
+    background: var(--highlight-blue);
   }
   .pill.primary {
-    background: #007bff;
-    color: white;
+    border-color: var(--primary-bg);
+    background: var(--primary-bg);
+    color: var(--on-primary);
   }
   a.pill.primary:hover {
-    background: #0066d6;
+    background: var(--primary-bg-hover);
   }
   .line {
     margin: 0;
@@ -196,6 +197,6 @@
   }
   .struck {
     text-decoration: line-through;
-    color: #888;
+    color: var(--muted-3);
   }
 </style>

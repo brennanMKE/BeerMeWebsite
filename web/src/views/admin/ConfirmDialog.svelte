@@ -67,12 +67,13 @@
     padding: 0;
     border: none;
     border-radius: 10px;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
-    color: #222;
+    box-shadow: var(--shadow-dialog);
+    background: var(--surface);
+    color: var(--text);
     text-align: left;
   }
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.45);
+    background: var(--backdrop);
   }
   .box {
     padding: 20px 22px;

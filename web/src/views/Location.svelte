@@ -2,6 +2,7 @@
   import type { LocationPage } from '../lib/types';
   import EventList from './EventList.svelte';
   import NextEvent from './NextEvent.svelte';
+  import ThemeToggle from './ThemeToggle.svelte';
 
   let { page }: { page: LocationPage } = $props();
 
@@ -26,17 +27,17 @@
 
   <nav class="feed-icons" aria-label="Subscribe and follow">
     <a href={location.feeds.webcal} title="Subscribe via iCal">
-      <img src="/images/ical.png" alt="iCal" />
+      <img class="mono" src="/images/ical.png" alt="iCal" />
     </a>
     <a href={location.feeds.rss} title="Subscribe via RSS">
-      <img src="/images/rss.png" alt="RSS" />
+      <img class="mono" src="/images/rss.png" alt="RSS" />
     </a>
     <a href={location.feeds.atom} title="Subscribe via Atom">
-      <img src="/images/atom.png" alt="Atom" />
+      <img class="mono" src="/images/atom.png" alt="Atom" />
     </a>
     {#if location.bluesky}
       <a href={location.bluesky} title="Follow on Bluesky">
-        <img src="/images/bluesky.png" alt="Bluesky" />
+        <img class="mono" src="/images/bluesky.png" alt="Bluesky" />
       </a>
     {/if}
     {#if location.mastodon}
@@ -59,13 +60,13 @@
   <h2>Past Events</h2>
   <EventList events={page.past} />
 </main>
-<footer class="footer"><a href="/admin">Organizers</a></footer>
+<footer class="footer"><a href="/admin">Organizers</a> · <ThemeToggle /></footer>
 
 <style>
   .banner {
     width: 100%;
     height: 40vh;
-    background: #ddd;
+    background: var(--placeholder);
   }
   .banner img {
     width: 100%;
@@ -77,8 +78,8 @@
     max-width: 600px;
     margin: 0 auto 40px;
     padding: 20px;
-    background: white;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
     border-radius: 10px;
     box-sizing: border-box;
   }
@@ -86,11 +87,11 @@
     width: 150px;
     height: 150px;
     border-radius: 50%;
-    border: 5px solid white;
+    border: 5px solid var(--surface);
     margin: -75px auto 20px;
     display: block;
     object-fit: cover;
-    background: #eee;
+    background: var(--sunken);
   }
   .feed-icons {
     display: flex;
@@ -102,15 +103,21 @@
     width: 40px;
     height: 40px;
   }
+  /* The black icons turn light in the dark theme; Mastodon's keeps its
+     brand colors. */
+  .feed-icons .mono {
+    filter: var(--mono-icon-filter);
+  }
   .footer {
     margin: 0 auto 30px;
     font-size: 13px;
+    color: var(--muted-3);
   }
   .footer a {
-    color: #888;
+    color: var(--muted-3);
   }
   .tba {
-    color: #666;
+    color: var(--muted);
     margin-top: 30px;
   }
 </style>

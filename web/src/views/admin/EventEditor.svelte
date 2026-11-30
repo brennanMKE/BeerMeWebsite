@@ -520,7 +520,7 @@
     min-width: 0;
     margin: 0 0 14px;
     padding: 2px 14px 6px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
   legend {
@@ -529,13 +529,13 @@
     font-weight: bold;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #666;
+    color: var(--muted);
   }
   .sub {
     margin: 4px 0 12px;
     padding: 4px 12px 10px;
-    border-left: 3px solid #cfe2ff;
-    background: #f8fbff;
+    border-left: 3px solid var(--highlight-blue-border);
+    background: var(--highlight-blue-faint);
     border-radius: 0 6px 6px 0;
   }
   .sub-title {
@@ -572,8 +572,8 @@
   .bar {
     margin: 0 -4px;
     padding: 10px 4px 8px;
-    border-top: 1px solid #eee;
-    background: white;
+    border-top: 1px solid var(--divider);
+    background: var(--surface);
   }
   .bar .error,
   .state {

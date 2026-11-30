@@ -338,7 +338,7 @@
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #666;
+    color: var(--muted);
   }
   h4 {
     margin: 0;
@@ -346,14 +346,14 @@
   .notice {
     padding: 8px 12px;
     border-radius: 6px;
-    background: #fff3d6;
-    color: #5c3c00;
+    background: var(--warn-bg);
+    color: var(--warn-strong);
     font-size: 14px;
   }
   .account {
     margin: 0 0 14px;
     padding: 10px 14px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
   .account .muted {
@@ -387,7 +387,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: #007bff;
+    color: var(--link);
     font: inherit;
     cursor: pointer;
     text-decoration: underline;
