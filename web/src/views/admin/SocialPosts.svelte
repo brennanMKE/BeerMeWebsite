@@ -230,7 +230,7 @@
   }
   .post {
     padding: 8px 0 10px;
-    border-top: 1px solid var(--divider);
+    border-top: 1px solid var(--border);
   }
   .head {
     display: flex;
@@ -283,13 +283,13 @@
   }
   .badge.state-scheduled,
   .badge.state-sending {
-    background: var(--info-bg);
-    color: var(--info);
+    background: var(--sunken);
+    color: var(--link);
   }
   details {
     margin-top: 8px;
     font-size: 13px;
-    color: var(--text-2);
+    color: var(--muted);
   }
   ul {
     margin: 4px 0;

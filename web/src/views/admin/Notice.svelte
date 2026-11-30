@@ -34,11 +34,11 @@
     max-width: calc(100% - 32px);
     box-sizing: border-box;
     padding: 10px 12px 10px 16px;
-    border: 1px solid var(--success-border);
+    border: 1px solid var(--success);
     border-radius: 8px;
     background: var(--success-bg);
-    box-shadow: var(--shadow-popover);
-    color: var(--success-strong);
+    box-shadow: var(--shadow);
+    color: var(--success);
     font-size: 15px;
     text-align: left;
     transform: translateX(-50%);

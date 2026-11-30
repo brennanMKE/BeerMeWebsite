@@ -210,7 +210,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     padding: 14px 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--highlight-warm);
+    background: var(--highlight);
   }
   .made h3 {
     margin-top: 0;
@@ -239,7 +239,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     margin: 4px 0 12px;
     padding: 10px;
     border-radius: 6px;
-    background: var(--code-bg);
+    background: var(--sunken);
     font-size: 12px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -286,7 +286,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     align-items: center;
     gap: 8px;
     padding: 8px 6px;
-    border-bottom: 1px solid var(--divider);
+    border-bottom: 1px solid var(--border);
   }
   .rows li.ended {
     opacity: 0.7;

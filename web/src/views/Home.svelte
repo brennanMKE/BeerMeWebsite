@@ -1,3 +1,4 @@
+<!-- The front page: one photo tile per city, in the location page's language. -->
 <script lang="ts">
   import type { Home } from '../lib/types';
   import ThemeToggle from './ThemeToggle.svelte';
@@ -5,48 +6,62 @@
   let { home }: { home: Home } = $props();
 </script>
 
-<main>
-  {#each home.locations as c (c.slug)}
-    <a href={c.url} class="cta-button">
-      {#if c.image}<img class="photo" src={c.image.card} alt="" />{/if}
-      <span class="label">{c.city}</span>
-      {#if c.profile}<img class="profile" src={c.profile.thumb} alt="" />{/if}
-    </a>
-  {:else}
-    <p>No locations yet.</p>
-  {/each}
-</main>
-<footer class="footer"><ThemeToggle /></footer>
+<div class="page">
+  <header>
+    <h1>Beer Beer Beer</h1>
+    <p>Monthly beer socials. Pick a city.</p>
+  </header>
+  <main>
+    {#each home.locations as c (c.slug)}
+      <a href={c.url} class="city">
+        {#if c.image}<img class="photo" src={c.image.card} alt="" />{/if}
+        <span class="scrim"></span>
+        <span class="who">
+          {#if c.profile}<img src={c.profile.thumb} alt="" />{/if}
+          {c.name}
+        </span>
+        <span class="name">{c.city}</span>
+      </a>
+    {:else}
+      <p>No locations yet.</p>
+    {/each}
+  </main>
+  <footer class="footer"><ThemeToggle /></footer>
+</div>
 
 <style>
-  main {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 60px;
-    justify-content: center;
-    align-items: center;
-    /* As before: the tiles fill the first screen; the theme control's
-       footer sits just below it. */
-    min-height: 100vh;
+  .page {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 28px 16px;
     box-sizing: border-box;
-    padding: 40px 20px 80px;
   }
-  .footer {
-    padding: 0 0 20px;
+  h1 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
-  .cta-button {
-    display: inline-block;
-    width: 250px;
-    height: 250px;
-    border-radius: 20px;
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+  }
+  main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .city {
     position: relative;
-    text-decoration: none;
-    /* Fixed in both themes: the city's name sits on the photo (or this dark
-       tile while it loads), not on the page. */
-    color: white;
-    background: #333;
+    display: block;
+    height: 220px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--photo-bg);
+    color: var(--on-photo);
   }
-  .cta-button:hover {
+  .city:hover {
     text-decoration: none;
   }
   .photo {
@@ -55,27 +70,52 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border-radius: 20px;
-  }
-  .label {
-    position: relative;
     display: block;
-    font-size: 36px;
-    font-weight: bold;
-    line-height: 250px;
-    /* Fixed: a scrim for white text over the photo. */
-    text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.6);
   }
-  .profile {
-    width: 100px;
-    height: 100px;
-    border-radius: 50%;
-    border: 4px solid var(--surface);
+  .scrim {
     position: absolute;
-    left: 50%;
-    bottom: -40px;
-    transform: translateX(-50%);
+    inset: 0;
+    background: var(--scrim);
+  }
+  .who {
+    position: absolute;
+    left: 14px;
+    top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .who img {
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--on-photo);
+    border-radius: 50%;
     object-fit: cover;
-    background: var(--surface);
+  }
+  .name {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 24px;
+    font-size: 13px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .photo {
+      transition: transform 0.25s;
+    }
+    .city:hover .photo {
+      transform: scale(1.03);
+    }
   }
 </style>

@@ -534,8 +534,8 @@
   .sub {
     margin: 4px 0 12px;
     padding: 4px 12px 10px;
-    border-left: 3px solid var(--highlight-blue-border);
-    background: var(--highlight-blue-faint);
+    border-left: 3px solid var(--border);
+    background: var(--sunken);
     border-radius: 0 6px 6px 0;
   }
   .sub-title {
@@ -572,7 +572,7 @@
   .bar {
     margin: 0 -4px;
     padding: 10px 4px 8px;
-    border-top: 1px solid var(--divider);
+    border-top: 1px solid var(--border);
     background: var(--surface);
   }
   .bar .error,

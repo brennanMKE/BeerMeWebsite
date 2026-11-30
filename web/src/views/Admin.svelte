@@ -120,7 +120,7 @@
     margin-left: 6px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: var(--warn-bg);
+    background: var(--highlight);
     color: var(--warn);
     font-size: 12px;
     font-weight: bold;
@@ -143,7 +143,7 @@
   .panel {
     margin: 8px 0 8px;
     padding-top: 16px;
-    border-top: 1px solid var(--divider);
+    border-top: 1px solid var(--border);
   }
   /* Focused by script on navigation only; it is not a control. */
   .panel:focus {

@@ -346,8 +346,8 @@
   .notice {
     padding: 8px 12px;
     border-radius: 6px;
-    background: var(--warn-bg);
-    color: var(--warn-strong);
+    background: var(--highlight);
+    color: var(--text);
     font-size: 14px;
   }
   .account {

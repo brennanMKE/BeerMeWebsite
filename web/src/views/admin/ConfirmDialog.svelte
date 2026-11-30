@@ -67,7 +67,7 @@
     padding: 0;
     border: none;
     border-radius: 10px;
-    box-shadow: var(--shadow-dialog);
+    box-shadow: var(--shadow);
     background: var(--surface);
     color: var(--text);
     text-align: left;

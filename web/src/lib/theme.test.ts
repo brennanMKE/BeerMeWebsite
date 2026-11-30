@@ -50,8 +50,8 @@ describe('theme storage', () => {
 describe('applyTheme', () => {
   beforeEach(() => {
     document.head.innerHTML =
-      '<meta name="theme-color" content="#f8f8f8" media="(prefers-color-scheme: light)">' +
-      '<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">';
+      '<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">' +
+      '<meta name="theme-color" content="#0f1114" media="(prefers-color-scheme: dark)">';
   });
   const colors = () =>
     [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => m.content);
@@ -59,12 +59,12 @@ describe('applyTheme', () => {
   it('forces a theme on <html> and the browser chrome', () => {
     applyTheme('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(colors()).toEqual(['#141414', '#141414']);
+    expect(colors()).toEqual(['#0f1114', '#0f1114']);
   });
   it('returns to the system theme', () => {
     applyTheme('light');
     applyTheme('system');
     expect(document.documentElement.dataset.theme).toBeUndefined();
-    expect(colors()).toEqual(['#f8f8f8', '#141414']);
+    expect(colors()).toEqual(['#f4f5f7', '#0f1114']);
   });
 });

@@ -122,7 +122,7 @@
     padding: 0;
     border: 3px solid transparent;
     border-radius: 6px;
-    background: var(--tile-bg);
+    background: var(--sunken);
     cursor: pointer;
     aspect-ratio: 16 / 10;
     overflow: hidden;
@@ -138,7 +138,7 @@
     border-color: var(--accent);
   }
   .none-tile {
-    color: var(--text-2);
+    color: var(--muted);
   }
   .empty {
     grid-column: 1 / -1;

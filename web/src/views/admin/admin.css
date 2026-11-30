@@ -15,42 +15,42 @@
 }
 .admin .button:hover {
   text-decoration: none;
-  background: var(--highlight-blue);
+  background: var(--sunken);
 }
 .admin .button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .admin .button.primary {
-  border-color: var(--primary-bg);
-  background: var(--primary-bg);
-  color: var(--on-primary);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .admin .button.primary:hover:not(:disabled) {
-  background: var(--primary-bg-hover);
+  background: var(--accent-hover);
 }
 .admin .button.go {
   border-color: var(--success);
   color: var(--success);
 }
 .admin .button.go:hover:not(:disabled) {
-  background: var(--success-hover-bg);
+  background: var(--success-bg);
 }
 .admin .button.danger {
   border-color: var(--danger);
   color: var(--danger);
 }
 .admin .button.danger:hover:not(:disabled) {
-  background: var(--danger-hover-bg);
+  background: var(--danger-bg);
 }
 .admin .button.danger.solid {
-  border-color: var(--danger-solid-bg);
-  background: var(--danger-solid-bg);
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
   color: var(--on-danger);
 }
 /* Without this, .danger:hover's pale background wins and hides the white label. */
 .admin .button.danger.solid:hover:not(:disabled) {
-  background: var(--danger-solid-bg);
+  background: var(--danger-solid);
   filter: brightness(0.9);
 }
 .admin .button.small {
@@ -60,7 +60,7 @@
 
 /* One visible focus ring everywhere, for keyboard use. */
 .admin :is(a, button, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -70,7 +70,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--sunken);
-  color: var(--text-2);
+  color: var(--muted);
   font-size: 12px;
   font-weight: normal;
   text-transform: capitalize;
@@ -84,7 +84,7 @@
   color: var(--danger);
 }
 .admin .badge.draft {
-  background: var(--warn-bg);
+  background: var(--highlight);
   color: var(--warn);
 }
 

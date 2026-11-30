@@ -18,14 +18,14 @@
 
 <style>
   .theme {
-    color: var(--muted-3);
+    color: var(--muted);
     font-size: 13px;
   }
   select {
     margin-left: 4px;
-    padding: 2px 4px;
+    padding: 3px 6px;
     border: 1px solid var(--input-border);
-    border-radius: 4px;
+    border-radius: 6px;
     background: var(--surface);
     color: var(--text);
     font: inherit;

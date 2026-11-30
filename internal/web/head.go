@@ -112,14 +112,51 @@ func page(shell []byte, m meta, noscript string, data any) []byte {
 	return bytes.Replace(out, []byte("<!--ssr-body-->"), []byte(body), 1)
 }
 
-// noscriptLocation is the location page without JavaScript: the heading and
-// the same list as /{slug}/events.
+// noscriptLocation is the location page without JavaScript: the heading,
+// the next event in full (the app's countdown needs a script, so the date
+// stands in for it), and the same list as /{slug}/events.
 func noscriptLocation(p *api.LocationPage, in feeds.Input) string {
+	esc := html.EscapeString
 	var b bytes.Buffer
-	b.WriteString("<main class=\"noscript\"><h1>" + html.EscapeString(p.Location.Name) + "</h1><p>" +
-		html.EscapeString(p.Location.Description) + "</p>")
+	b.WriteString("<main class=\"noscript\"><h1>" + esc(p.Location.Name) + "</h1><p>" +
+		esc(p.Location.Description) + "</p>")
+	b.WriteString(noscriptNext(p))
 	feeds.Fragment(&b, in)
 	b.WriteString("</main>")
+	return b.String()
+}
+
+// noscriptNext is the next event, or that none is announced, with the
+// calendar subscription either way.
+func noscriptNext(p *api.LocationPage) string {
+	esc := html.EscapeString
+	var b strings.Builder
+	b.WriteString("<div class=\"next\"><h2>Next up</h2>")
+	if n := p.Next; n != nil {
+		name := n.Title
+		if n.Venue != nil {
+			name = n.Venue.Name
+		}
+		b.WriteString("<p><strong>" + esc(name) + "</strong></p><p>" + esc(n.Date) + ", " + esc(n.TimeRange) + "</p>")
+		if n.Venue != nil && n.Venue.Address != "" {
+			if n.Venue.Map != "" {
+				b.WriteString(`<p><a href="` + esc(n.Venue.Map) + `">` + esc(n.Venue.Address) + "</a></p>")
+			} else {
+				b.WriteString("<p>" + esc(n.Venue.Address) + "</p>")
+			}
+		}
+		if n.Notes != "" {
+			b.WriteString("<p>" + esc(n.Notes) + "</p>")
+		}
+		b.WriteString("<p>")
+		if n.Luma != "" {
+			b.WriteString(`<a href="` + esc(n.Luma) + `">RSVP on Luma</a> · `)
+		}
+		b.WriteString(`<a href="` + esc(n.ICS) + `">Add to calendar</a></p>`)
+	} else {
+		b.WriteString("<p>To be announced. The next one will be announced soon.</p>")
+	}
+	b.WriteString(`<p><a href="` + esc(p.Location.Feeds.Webcal) + `">Subscribe to the calendar</a></p></div>`)
 	return b.String()
 }
 

@@ -85,7 +85,7 @@
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--muted-2);
+    color: var(--muted);
   }
   .note {
     margin: 4px 0 10px;
@@ -104,7 +104,7 @@
     align-items: center;
     justify-content: center;
     height: 110px;
-    background: var(--placeholder);
+    background: var(--sunken);
     color: var(--muted);
     font-size: 13px;
   }
@@ -130,7 +130,7 @@
     padding: 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--highlight-warm);
+    background: var(--highlight);
   }
   .eyebrow {
     margin: 0;
@@ -138,7 +138,7 @@
     letter-spacing: 0.08em;
     font-size: 12px;
     font-weight: bold;
-    color: var(--eyebrow);
+    color: var(--warn);
   }
   .heading {
     margin: 6px 0 10px;
@@ -156,7 +156,7 @@
     overflow-wrap: anywhere;
   }
   .blank {
-    color: var(--muted-4);
+    color: var(--muted);
     font-style: italic;
   }
   .actions {
@@ -176,15 +176,15 @@
   }
   a.pill:hover {
     text-decoration: none;
-    background: var(--highlight-blue);
+    background: var(--sunken);
   }
   .pill.primary {
-    border-color: var(--primary-bg);
-    background: var(--primary-bg);
-    color: var(--on-primary);
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
   a.pill.primary:hover {
-    background: var(--primary-bg-hover);
+    background: var(--accent-hover);
   }
   .line {
     margin: 0;
@@ -197,6 +197,6 @@
   }
   .struck {
     text-decoration: line-through;
-    color: var(--muted-3);
+    color: var(--muted);
   }
 </style>

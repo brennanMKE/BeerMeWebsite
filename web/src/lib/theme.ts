@@ -10,7 +10,7 @@ export const THEMES: Theme[] = ['system', 'light', 'dark'];
 const KEY = 'theme';
 
 // The browser chrome's colors (app.css's --bg in each theme).
-export const THEME_COLORS = { light: '#f8f8f8', dark: '#141414' } as const;
+export const THEME_COLORS = { light: '#f4f5f7', dark: '#0f1114' } as const;
 
 // localStorage can be missing or throw (private windows, blocked storage).
 function storage(): Storage | null {

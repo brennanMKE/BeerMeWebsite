@@ -186,7 +186,7 @@
   .empty {
     margin: 24px 0 8px;
     padding: 24px 16px;
-    border: 1px dashed var(--dashed-border);
+    border: 1px dashed var(--input-border);
     border-radius: 10px;
     text-align: center;
   }
@@ -199,10 +199,10 @@
     padding: 14px 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--highlight-warm);
+    background: var(--highlight);
   }
   .next.none {
-    background: var(--empty-bg);
+    background: var(--sunken);
   }
   .eyebrow {
     margin: 0 0 8px;
@@ -270,7 +270,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    border-bottom: 1px solid var(--divider);
+    border-bottom: 1px solid var(--border);
   }
   .rows li a {
     display: flex;
@@ -282,7 +282,7 @@
     color: inherit;
   }
   .rows li a:hover {
-    background: var(--row-hover);
+    background: var(--sunken);
     text-decoration: none;
   }
   .rows img,
