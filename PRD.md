@@ -77,16 +77,17 @@ Each location is identified by a short **slug** that is its first path segment. 
 
 Rules:
 
-- **Every location gets the same URL set**: `/{slug}/`, `/{slug}` (301 to the slash form), `/{slug}/ical`, `/{slug}/rss`, `/{slug}/atom`, `/{slug}/events`, `/{slug}/events.json`, and `/{slug}/events/{event}` for a single event (with `/{slug}/events/{event}.ics`). One router pattern serves them all; no location is hard-coded, including SF.
-- **Slugs** are 2–16 lowercase ASCII letters, digits or hyphens, starting with a letter. They are **permanent**: once a location is published its slug never changes, because calendar subscriptions and feed readers hold its URLs. A location can be hidden (archived), which keeps its feeds serving past events and stops new posts, but it is never renamed or deleted while published.
-- **Reserved slugs** that can never be a location, because the site uses them: `admin`, `api`, `auth`, `id`, `media`, `images`, `assets`, `static`, `well-known`, `feeds`, `ical`, `rss`, `atom`, `events`, `www`, `favicon.ico`, `robots.txt`, `sitemap.xml`. Validation rejects these in the admin screen and the database (check constraint).
+- **Every location gets the same URL set**: `/{slug}/`, `/{slug}` (301 to the slash form), `/{slug}/ical`, `/{slug}/rss`, `/{slug}/atom`, `/{slug}/events`, `/{slug}/events.json`, and `/{slug}/events/{event}.ics` for a single event (an HTML page per event at `/{slug}/events/{event}` comes after launch). One router pattern serves them all; no location is hard-coded, including SF.
+- **Slugs** are 2–16 lowercase ASCII letters, digits or hyphens, starting with a letter. They are **permanent**: once a location is published its slug never changes, because calendar subscriptions and feed readers hold its URLs. It is never renamed or deleted while published. *After launch:* a location can be hidden (archived), which keeps its feeds serving past events and stops new posts. Checked by `locations.ValidSlug` in Go and a CHECK constraint in the database (migration 0005).
+- **Reserved slugs** that can never be a location, because the site uses them as a path or a subdomain: `accounts`, `admin`, `api`, `assets`, `atom`, `auth`, `events`, `favicon.ico`, `feeds`, `go`, `healthz`, `ical`, `id`, `images`, `mcp`, `media`, `next`, `robots.txt`, `rss`, `sitemap.xml`, `static`, `well-known`, `www`. The list is `locations.Reserved` in Go and the same list in the database's CHECK constraint; a test fails if any route's first path segment is missing from it. `accounts`, `go`, `mcp`, `next` and `www` are live `{slug}.beerbeerbeer.me` subdomains.
 - **Unknown slugs** return a real 404 page with status 404, not the SPA shell with 200.
 - **Each location has its own**: name (e.g. "SF Beer", "Oakland Beer"), description, time zone, default start and end time, banner and profile image, venues, events, image bucket, social connections, hashtags, and post templates. Venues belong to one location.
 - **Social accounts are per location.** Each location may connect its own Bluesky account (handle `{slug}.beerbeerbeer.me` by convention) and Mastodon account, or none. A location with no connection simply doesn't post. The `{slug}.beerbeerbeer.me` host serves `/.well-known/atproto-did` from the DID stored on the location, so adding a handle needs only a DNS record for the subdomain pointing at the server, not a code change. Apache's vhost accepts `*.beerbeerbeer.me` for this.
-- **Organizers are per location.** An organizer is granted one or more locations; admins see all. Someone who runs Oakland can't edit SF.
+- **Organizers are per location** *(after launch; today every organizer manages every location)*. An organizer is granted one or more locations; admins see all. Someone who runs Oakland can't edit SF.
 - **The home page** (`/`) lists published locations, each linking to `/{slug}/` with its next event. With one location it looks like today's single SF tile.
 - **Combined feeds** (`/ical`, `/rss`, `/atom` covering every location) are optional and not in v1; if added later they must not collide with location slugs, which the reserved list guarantees.
-- **Sitemap** (`/sitemap.xml`) lists every published location page and event.
+- **Sitemap** *(after launch)* (`/sitemap.xml`) lists every published location page and event.
+- **SF is the only location for the foreseeable future**, so a location editor, per-location organizers, draft and archived location status, event pages and the sitemap wait until after launch (§10). A second location is added by SQL until then; the code already serves any slug.
 
 ### 4.3 Social accounts
 
@@ -126,7 +127,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Events**: create, edit, duplicate (the usual case: same time, new bar), publish, unpublish, cancel. Draft events do not appear anywhere public.
 - **Venues**: name, address, Yelp URL, map URL, default photo. Venues are reused (Fieldwork has hosted twice).
 - **Images**: upload banner and photo through Poikile (pre-signed PUT), pick an existing one, crop focal point for the banner.
-- **Locations**: name, slug, description, time zone, default start/end time, profile and banner image, Bluesky and Mastodon connections. Admin only.
+- **Locations** *(after launch)*: name, slug, description, time zone, default start/end time, profile and banner image. Admin only. Bluesky and Mastodon connections are already in Settings.
 - **Organizers**: invite by code, remove, mark admin. Admin only.
 - **Social posts**: see and edit the drafts for each event before they go out (§5.4).
 - **Audit log**: who changed what, when.
@@ -152,7 +153,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Each site is a first-party client** registered at the provider, which lists it under "Your sites" on the account page. Registering one: `portiko register-client -first-party -scopes openid,profile,email,offline_access <id> <audience> <redirect>`, then `set-logout-uri`, `set-events-uri`, and (until Kolonnade/Portiko#2) SQL for `display_name` and `post_logout_redirect_uris`. Run it on photon so the secret is never in argv elsewhere.
 - **This site** (www) becomes client `www-beerbeerbeer` ("SF Beer"), audience `https://www.beerbeerbeer.me`, redirect `/auth/callback`, back-channel logout `/auth/backchannel`, events `/auth/events`, post-logout `/`. Its secret is already in the vault (`beer_me.prod.photon.beerme.portiko_client_secret`).
 - The site is a relying party through Portiko's `rp` and `rp/session/pgstore`, with `PORTIKO_ISSUER=https://accounts.beerbeerbeer.me`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`. ShortLinks' external mode (ShortLinks #0194) is the working reference. If the provider is down at startup, the public site still serves and sign-in answers 503 until discovery succeeds.
-- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` and location membership. The first organizer is the address in `ADMIN_EMAIL`; later organizers join by an invite an admin creates, and anyone else who signs in sees "not an organizer".
+- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` (and location membership after launch). The first organizer is the address in `ADMIN_EMAIL`; later organizers join by an invite an admin creates, and anyone else who signs in sees "not an organizer".
 - Cookies are host-only `__Host-` cookies.
 
 Portiko and Poikile are imported as Go modules (`github.com/Kolonnade/Portiko`, `github.com/Kolonnade/Poikile`), pinned to a commit. **Do not copy their code**; open an issue upstream if something needed is unexported. During development a `go.work` in a parent directory may point at local checkouts, as Agora does; the committed `go.mod` must build without it.
@@ -272,7 +273,9 @@ Link previews (Bluesky, Mastodon, iMessage, Slack) do not run JavaScript. For `/
 
 ### 6.5 Data model (first cut)
 
-- `locations` (id, slug unique and immutable once published, name, description, time_zone, default_start, default_end, profile_asset, banner_asset, bluesky_did, hashtags, created_at, …; `status` and `sort_order` after launch)
+Locations were called chapters until migration `0005_locations.sql`, which renamed the tables and columns in place; migrations 0001–0004 keep the old names because they are applied history.
+
+- `locations` (id, slug unique and immutable once published, name, city, description, time_zone, default_start, default_end, profile_asset, banner_asset, bluesky_did, hashtags, created_at, …; `status` and `sort_order` after launch)
 - `venues` (id, location_id, name, address, yelp_url, map_url, photo_asset)
 - `events` (id uuid, location_id, venue_id, title, starts_at timestamptz, ends_at, status `draft|published|cancelled`, banner_asset, photo_asset, notes, sequence, luma_url, published_at, updated_at)
 - `assets` (id, location_id, kind, content_type, width, height, alt_text, original_filename, created_by)
@@ -319,6 +322,7 @@ Event start and end are stored as `timestamptz`, computed from the location's lo
 6. **Social** — Bluesky and Mastodon connections, templates, outbox worker, dry run.
 6a. **Short links and Luma** — ShortLinks instance at `go.beerbeerbeer.me` (live), client, per-event campaigns, QR; Luma iCal check and "copy for Luma".
 7. **Cutover** — deploy, Apache switch, verify feeds and the Bluesky handle, retire CGI.
+8. **After launch** — a location editor in admin, per-location organizers (`location_organizers`), draft and archived location status, an HTML page per event, and `/sitemap.xml`.
 
 ## 11. Open questions
 
