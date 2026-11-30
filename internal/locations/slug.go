@@ -10,12 +10,12 @@ import (
 // already uses them as a first path segment (/admin/, /api/, /mcp) or a
 // subdomain ({slug}.beerbeerbeer.me hosts a location's Bluesky handle, so
 // accounts., go., mcp., next. and www. are taken). Migration 0005's CHECK
-// constraint has the same list; web's TestReservedRoutes checks that every
+// constraint has the same list, less llms.txt (no slug can contain a dot); web's TestReservedRoutes checks that every
 // route on the mux is here.
 var Reserved = []string{
 	"accounts", "admin", "api", "assets", "atom", "auth", "events",
 	"favicon.ico", "feeds", "go", "healthz", "ical", "id", "images",
-	"mcp", "media", "next", "robots.txt", "rss", "sitemap.xml", "static",
+	"llms.txt", "mcp", "media", "next", "robots.txt", "rss", "sitemap.xml", "static",
 	"well-known", "www",
 }
 

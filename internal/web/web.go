@@ -89,6 +89,10 @@ func (s *Server) routes(mux Mux) {
 	mux.HandleFunc("GET /assets/{file}", s.static)
 	mux.HandleFunc("GET /images/{file}", s.static)
 
+	mux.HandleFunc("GET /robots.txt", s.robots)
+	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
+	mux.HandleFunc("GET /llms.txt", s.llms)
+
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /{slug}", s.slugOrFile)
 	mux.HandleFunc("GET /{slug}/{$}", s.location)

@@ -36,6 +36,9 @@ func (m meta) render() string {
 	tag(`<title>{0}</title>`, m.Title)
 	tag(`<meta name="description" content="{0}">`, m.Description)
 	tag(`<link rel="canonical" href="{0}">`, m.URL)
+	// For agents: the guide to the public MCP server, and the API description.
+	tag(`<link rel="alternate" type="text/markdown" title="For AI agents: the public MCP server and API" href="/llms.txt">`)
+	tag(`<link rel="service-desc" type="application/json" href="/api/v1/openapi.json">`)
 	tag(`<meta property="og:title" content="{0}">`, m.Title)
 	tag(`<meta property="og:description" content="{0}">`, m.Description)
 	tag(`<meta property="og:site_name" content="{0}">`, m.SiteName)
