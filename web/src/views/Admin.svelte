@@ -6,7 +6,8 @@
   import EventEditor from './admin/EventEditor.svelte';
   import EventList from './admin/EventList.svelte';
   import Notice from './admin/Notice.svelte';
-  import { route } from './admin/router.svelte';
+  import ApiKeys from './admin/ApiKeys.svelte';
+  import { link, route } from './admin/router.svelte';
 
   let { me }: { me: Me } = $props();
   const who = $derived(me.name || me.email || 'you');
@@ -15,8 +16,10 @@
   const page = $derived.by(() => {
     const m = /^\/admin\/events\/([^/]+)\/?$/.exec(route.path);
     if (m) return { kind: 'event' as const, id: m[1] === 'new' ? null : m[1] };
+    if (/^\/admin\/keys\/?$/.test(route.path)) return { kind: 'keys' as const, id: null };
     return { kind: 'list' as const, id: null };
   });
+  const labels = { event: 'Event', list: 'Events', keys: 'API keys' };
 
   // Going to another screen moves keyboard and screen-reader focus to it,
   // as a page load would.
@@ -49,10 +52,16 @@
       Signed in as <strong>{who}</strong>
       {#if me.organizer.isAdmin}<span class="tag">Admin</span>{/if}
     </p>
-    <section class="panel" tabindex="-1" aria-label={page.kind === 'event' ? 'Event' : 'Events'} bind:this={panel}>
+    <nav class="tabs" aria-label="Organizers">
+      <a href="/admin/events" onclick={link} aria-current={page.kind !== 'keys' ? 'page' : undefined}>Events</a>
+      <a href="/admin/keys" onclick={link} aria-current={page.kind === 'keys' ? 'page' : undefined}>API keys</a>
+    </nav>
+    <section class="panel" tabindex="-1" aria-label={labels[page.kind]} bind:this={panel}>
       {#key page.kind + (page.id ?? '')}
         {#if page.kind === 'event'}
           <EventEditor {slug} id={page.id} />
+        {:else if page.kind === 'keys'}
+          <ApiKeys isAdmin={me.organizer.isAdmin} />
         {:else}
           <EventList {slug} />
         {/if}
@@ -110,8 +119,22 @@
     font-weight: bold;
     vertical-align: middle;
   }
+  .tabs {
+    display: flex;
+    gap: 18px;
+    margin-top: 14px;
+    font-size: 15px;
+  }
+  .tabs a {
+    padding-bottom: 2px;
+  }
+  .tabs a[aria-current='page'] {
+    color: inherit;
+    font-weight: bold;
+    border-bottom: 2px solid #007bff;
+  }
   .panel {
-    margin: 18px 0 8px;
+    margin: 8px 0 8px;
     padding-top: 16px;
     border-top: 1px solid #eee;
   }

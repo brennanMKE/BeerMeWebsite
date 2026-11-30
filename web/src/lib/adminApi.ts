@@ -86,7 +86,14 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** The API's error envelope: {"error":{"code","message","fields"}}. */
+interface Envelope {
+  error?: { code?: string; message?: string; fields?: Record<string, string> };
+}
+
+// The organizer screens call the same /api/v1 operations as API keys and
+// MCP (docs/api.md), with the browser's session cookie.
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -103,24 +110,54 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || `Something went wrong (HTTP ${res.status}).`, res.status, data.field || '');
+  if (!res.ok) {
+    const e = (data as Envelope).error;
+    const field = Object.keys(e?.fields ?? {})[0] ?? '';
+    throw new ApiError(e?.message || `Something went wrong (HTTP ${res.status}).`, res.status, field);
+  }
   return data as T;
 }
 
-const chapterPath = (slug: string) => `/api/admin/chapters/${encodeURIComponent(slug)}`;
+interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+/** Every page of a list. */
+async function all<T>(path: string): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const sep: string = path.includes('?') ? '&' : '?';
+    const page: Page<T> = await call<Page<T>>('GET', path + sep + 'limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return out;
+}
+
+const chapterPath = (slug: string) => `/api/v1/admin/chapters/${encodeURIComponent(slug)}`;
+const eventPath = (id: string) => `/api/v1/admin/events/${encodeURIComponent(id)}`;
+
+/** The form as the API takes it: no image is "" (clear it), not null (leave it). */
+function wire(input: EventInput) {
+  return { ...input, bannerId: input.bannerId ?? '', photoId: input.photoId ?? '' };
+}
 
 export const api = {
   chapter: (slug: string) => call<ChapterInfo>('GET', chapterPath(slug)),
-  events: (slug: string) => call<AdminEvent[]>('GET', chapterPath(slug) + '/events'),
-  venues: (slug: string) => call<VenueInfo[]>('GET', chapterPath(slug) + '/venues'),
-  images: (slug: string) => call<ImageInfo[]>('GET', chapterPath(slug) + '/images'),
-  event: (id: string) => call<AdminEvent>('GET', `/api/admin/events/${id}`),
-  create: (slug: string, input: EventInput) => call<AdminEvent>('POST', chapterPath(slug) + '/events', input),
-  update: (id: string, input: EventInput) => call<AdminEvent>('PUT', `/api/admin/events/${id}`, input),
-  act: (id: string, action: Action) => call<AdminEvent>('POST', `/api/admin/events/${id}/${action}`),
+  events: (slug: string) => all<AdminEvent>(chapterPath(slug) + '/events?detail=true'),
+  venues: (slug: string) => all<VenueInfo>(chapterPath(slug) + '/venues'),
+  images: (slug: string) => all<ImageInfo>(chapterPath(slug) + '/images'),
+  event: (id: string) => call<AdminEvent>('GET', eventPath(id)),
+  create: (slug: string, input: EventInput) => call<AdminEvent>('POST', chapterPath(slug) + '/events', wire(input)),
+  update: (id: string, input: EventInput) => call<AdminEvent>('PATCH', eventPath(id), wire(input)),
+  act: (id: string, action: Action) => call<AdminEvent>('POST', `${eventPath(id)}/${action}`),
   /** Deletes a draft; anything else is refused. */
-  remove: (id: string) => call<void>('DELETE', `/api/admin/events/${id}`),
-  updateVenue: (id: string, input: NewVenue) => call<VenueInfo>('PUT', `/api/admin/venues/${id}`, input),
+  remove: async (id: string) => {
+    await call<unknown>('DELETE', eventPath(id));
+  },
+  updateVenue: (id: string, input: NewVenue) => call<VenueInfo>('PATCH', `/api/v1/admin/venues/${encodeURIComponent(id)}`, input),
 };
 
 /** The form's starting values for a new event or an existing one. */

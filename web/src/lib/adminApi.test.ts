@@ -63,7 +63,7 @@ describe('api', () => {
 
   it('carries the field a refusal is about', async () => {
     vi.stubGlobal('fetch', () =>
-      Promise.resolve(new Response(JSON.stringify({ error: 'Give an end time.', field: 'end' }), { status: 400 })));
+      Promise.resolve(new Response(JSON.stringify({ error: { code: 'validation', message: 'Give an end time.', fields: { end: 'Give an end time.' } } }), { status: 400 })));
     const err = await api.update('e1', formFrom(null, chapter)).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect([err.message, err.field, err.status]).toEqual(['Give an end time.', 'end', 400]);
@@ -75,7 +75,29 @@ describe('api', () => {
       return Promise.resolve(new Response(null, { status: 204 }));
     });
     await expect(api.remove('e1')).resolves.toBeUndefined();
-    expect(calls).toEqual([['/api/admin/events/e1', 'DELETE']]);
+    expect(calls).toEqual([['/api/v1/admin/events/e1', 'DELETE']]);
+  });
+  it('reads every page of a list', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      urls.push(url);
+      const body = url.includes('cursor=') ? { items: [{ id: 'b' }], nextCursor: null } : { items: [{ id: 'a' }], nextCursor: 'c1' };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    });
+    expect((await api.events('sf')).map((e) => e.id)).toEqual(['a', 'b']);
+    expect(urls).toEqual([
+      '/api/v1/admin/chapters/sf/events?detail=true&limit=200',
+      '/api/v1/admin/chapters/sf/events?detail=true&limit=200&cursor=c1',
+    ]);
+  });
+  it('clears an image with an empty id, since a missing one means no change', async () => {
+    let sent: Record<string, unknown> = {};
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body));
+      return Promise.resolve(new Response('{}', { status: 200 }));
+    });
+    await api.update('e1', { ...formFrom(null, chapter), bannerId: null, photoId: 'p1' });
+    expect([sent.bannerId, sent.photoId]).toEqual(['', 'p1']);
   });
   it('says so when the server cannot be reached', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));

@@ -29,11 +29,11 @@ function stub(more: (c: Call) => Promise<Response> | null = () => null) {
     calls.push(c);
     const special = more(c);
     if (special) return special;
-    if (url.endsWith('/venues')) return respond([fox, zam]);
-    if (url.endsWith('/images')) return respond([]);
-    if (url === '/api/admin/chapters/sf') return respond(chapter);
-    if (url === '/api/admin/events/' + ID && c.method === 'GET') return respond(draft);
-    return respond({ error: 'unexpected ' + url }, 500);
+    if (url.includes('/venues?')) return respond({ items: [fox, zam], nextCursor: null });
+    if (url.includes('/images?')) return respond({ items: [], nextCursor: null });
+    if (url === '/api/v1/admin/chapters/sf') return respond(chapter);
+    if (url === '/api/v1/admin/events/' + ID && c.method === 'GET') return respond(draft);
+    return respond({ error: { code: 'internal', message: 'unexpected ' + url } }, 500);
   });
   return calls;
 }
@@ -104,7 +104,7 @@ describe('EventEditor', () => {
     await settle();
 
     const post = calls.find((c) => c.method === 'POST')!;
-    expect(post.url).toBe('/api/admin/chapters/sf/events');
+    expect(post.url).toBe('/api/v1/admin/chapters/sf/events');
     expect(post.body).toMatchObject({ venueId: 'v1', date: '2026-12-08', start: '18:00', end: '20:00', newVenue: null });
     expect(location.pathname).toBe('/admin/events/' + ID);
     expect(notice.text).toBe('Saved as a draft. Publish it when it is ready.');
@@ -135,7 +135,7 @@ describe('EventEditor', () => {
 
   it('saves unsaved edits before publishing, after asking', async () => {
     const calls = stub((c) => {
-      if (c.method === 'PUT') return respond({ ...draft, notes: c.body.notes });
+      if (c.method === 'PATCH') return respond({ ...draft, notes: c.body.notes });
       if (c.url.endsWith('/publish')) return respond({ ...draft, notes: 'Back patio', status: 'published', publishedAt: '2026-11-29T20:00:00Z' });
       return null;
     });
@@ -157,8 +157,8 @@ describe('EventEditor', () => {
 
     ($('dialog').querySelector('button.primary') as HTMLButtonElement)?.click();
     await settle();
-    expect(writes(calls)).toEqual([`PUT /api/admin/events/${ID}`, `POST /api/admin/events/${ID}/publish`]);
-    expect(calls.find((c) => c.method === 'PUT')!.body.notes).toBe('Back patio');
+    expect(writes(calls)).toEqual([`PATCH /api/v1/admin/events/${ID}`, `POST /api/v1/admin/events/${ID}/publish`]);
+    expect(calls.find((c) => c.method === 'PATCH')!.body.notes).toBe('Back patio');
     expect($('dialog').hasAttribute('open')).toBe(false);
     expect($('.badge').textContent).toBe('published');
     expect(notice.text).toMatch(/^Published\./);
@@ -187,7 +187,7 @@ describe('EventEditor', () => {
     await settle();
     ($('dialog').querySelector('button.danger') as HTMLButtonElement).click();
     await settle();
-    expect(writes(calls)).toEqual([`DELETE /api/admin/events/${ID}`]);
+    expect(writes(calls)).toEqual([`DELETE /api/v1/admin/events/${ID}`]);
     expect(location.pathname).toBe('/admin/events');
     expect(notice.text).toBe('Draft deleted.');
   });
@@ -217,14 +217,14 @@ describe('EventEditor', () => {
   });
 
   it('saves with Ctrl+S and shows a refusal beside its field', async () => {
-    const calls = stub((c) => (c.method === 'PUT' ? respond({ error: 'An event can last at most 12 hours.', field: 'end' }, 400) : null));
+    const calls = stub((c) => (c.method === 'PATCH' ? respond({ error: { code: 'validation', message: 'An event can last at most 12 hours.', fields: { end: 'An event can last at most 12 hours.' } } }, 400) : null));
     await open(ID);
     type('#ev-notes', 'Back patio');
     const key = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true });
     window.dispatchEvent(key);
     await settle();
     expect(key.defaultPrevented).toBe(true);
-    expect(writes(calls)).toEqual([`PUT /api/admin/events/${ID}`]);
+    expect(writes(calls)).toEqual([`PATCH /api/v1/admin/events/${ID}`]);
     expect($('#ev-time-msg').textContent?.trim()).toBe('An event can last at most 12 hours.');
     expect($('#ev-end').getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe($('#ev-end'));
@@ -234,7 +234,7 @@ describe('EventEditor', () => {
   });
 
   it("fixes the venue's details without touching the event", async () => {
-    const calls = stub((c) => (c.method === 'PUT' && c.url === '/api/admin/venues/v1' ? respond({ ...fox, ...c.body }) : null));
+    const calls = stub((c) => (c.method === 'PATCH' && c.url === '/api/v1/admin/venues/v1' ? respond({ ...fox, ...c.body }) : null));
     await open(ID);
     button('Edit venue').click();
     await settle();
@@ -251,7 +251,7 @@ describe('EventEditor', () => {
     type('#edit-venue-address', '1700 Mission St, San Francisco');
     button('Save venue').click();
     await settle();
-    expect(writes(calls)).toEqual(['PUT /api/admin/venues/v1']);
+    expect(writes(calls)).toEqual(['PATCH /api/v1/admin/venues/v1']);
     expect(calls.at(-1)!.body).toEqual({ name: 'Crafty Fox', address: '1700 Mission St, San Francisco', yelp: 'https://www.yelp.com/biz/crafty-fox', map: '' });
     expect($('.preview .where')?.textContent).toContain('1700 Mission St, San Francisco');
     expect(notice.text).toBe('Venue saved. All 2 events there show the change.');

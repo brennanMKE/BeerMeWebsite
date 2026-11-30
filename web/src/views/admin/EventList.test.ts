@@ -35,13 +35,13 @@ describe('EventList', () => {
       if (init?.method === 'POST') {
         posts.push(url);
         const result = act(url);
-        return result ? respond(result, 201) : respond({ error: "A published event can't be published." }, 409);
+        return result ? respond(result, 201) : respond({ error: { code: 'conflict', message: "A published event can't be published." } }, 409);
       }
       if (fail) {
         fail = false;
-        return respond({ error: 'Something went wrong. Nothing was saved.' }, 500);
+        return respond({ error: { code: 'internal', message: 'Something went wrong. Nothing was saved.' } }, 500);
       }
-      return respond(events);
+      return respond({ items: events, nextCursor: null });
     });
     document.body.innerHTML = '';
     await navigate('/admin/events', true);
@@ -75,7 +75,7 @@ describe('EventList', () => {
 
     button('Plan next month')!.click();
     await settle();
-    expect(posts).toEqual(['/api/admin/events/next/duplicate']);
+    expect(posts).toEqual(['/api/v1/admin/events/next/duplicate']);
     expect(location.pathname).toBe('/admin/events/copy');
     expect(notice.text).toContain('Copied as a draft for Tuesday, January 12, 2027, the second Tuesday of January.');
   });
@@ -97,7 +97,7 @@ describe('EventList', () => {
     expect(posts).toEqual([]);
     (document.querySelector('dialog button.primary') as HTMLButtonElement).click();
     await settle();
-    expect(posts).toEqual(['/api/admin/events/d/publish']);
+    expect(posts).toEqual(['/api/v1/admin/events/d/publish']);
     expect(document.querySelector('.next-title')?.textContent).toBe('Bar d');
     expect(notice.text).toMatch(/^Published\./);
   });
