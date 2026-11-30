@@ -216,16 +216,18 @@
 
 <style>
   .social {
-    margin: 4px 0 14px;
-    padding: 2px 14px 10px;
+    margin: 18px 0 14px;
+    padding: 6px 18px 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 12px;
+    background: var(--surface);
   }
   h3 {
     margin: 10px 0 6px;
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     color: var(--muted);
   }
   .post {
@@ -274,17 +276,18 @@
     gap: 8px;
   }
   .badge.state-sent {
-    background: var(--success-bg);
     color: var(--success);
   }
   .badge.state-failed {
-    background: var(--danger-bg);
     color: var(--danger);
   }
   .badge.state-scheduled,
   .badge.state-sending {
-    background: var(--sunken);
     color: var(--link);
+  }
+  .badge.state-draft {
+    background: var(--highlight);
+    color: var(--warn);
   }
   details {
     margin-top: 8px;

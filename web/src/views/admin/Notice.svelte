@@ -35,7 +35,7 @@
     box-sizing: border-box;
     padding: 10px 12px 10px 16px;
     border: 1px solid var(--success);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--success-bg);
     box-shadow: var(--shadow);
     color: var(--success);

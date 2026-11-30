@@ -65,8 +65,8 @@
     width: calc(100% - 32px);
     max-width: 440px;
     padding: 0;
-    border: none;
-    border-radius: 10px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
     box-shadow: var(--shadow);
     background: var(--surface);
     color: var(--text);

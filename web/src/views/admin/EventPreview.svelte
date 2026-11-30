@@ -1,10 +1,10 @@
 <!--
-  How the event will look on the public page, live from the form: the banner
-  and round photo that lead the page, the "Next up" card (the markup and
-  styles of views/NextEvent.svelte; keep the two alike), and its line in the
-  events list. The links work, so an organizer can try the map and Yelp links
-  before publishing. "Add to calendar" is not a link here: a draft has no
-  calendar file yet.
+  How the event will look on the public page, live from the form: the photo
+  with the venue and the day over it, then the address and buttons (the
+  markup and styles of views/Location.svelte and views/NextEvent.svelte; keep
+  them alike), and its line in the feeds. The links work, so an organizer can
+  try the map and Yelp links before publishing. "Add to calendar" is not a
+  link here: a draft has no calendar file yet.
 -->
 <script lang="ts">
   import type { Status } from '../../lib/adminApi';
@@ -26,26 +26,26 @@
   </p>
 
   <div class="page">
-    <div class="banner">
+    <div class="hero">
       {#if preview.banner}
-        <img src={preview.banner.card} alt={preview.banner.alt} />
+        <img class="photo" src={preview.banner.card} alt={preview.banner.alt} />
       {:else}
-        <span>The location's banner</span>
+        <span class="nobanner">The location's banner</span>
       {/if}
+      <div class="scrim"></div>
+      {#if preview.photo}<img class="profile" src={preview.photo.thumb} alt={preview.photo.alt} />{/if}
+      <div class="answer">
+        <p class="eyebrow mono">Next up</p>
+        <p class="heading">{preview.heading || 'The venue'}</p>
+        <p class="when mono">
+          {#if preview.day}{preview.day}{:else}<span class="blank">The date</span>{/if}
+          ·
+          {#if preview.timeRange}{preview.timeRange}{:else}<span class="blank">the time</span>{/if}
+        </p>
+      </div>
     </div>
-    {#if preview.photo}
-      <img class="profile" src={preview.photo.thumb} alt={preview.photo.alt} />
-    {:else}
-      <div class="profile"></div>
-    {/if}
 
-    <div class="next">
-      <p class="eyebrow">Next up</p>
-      <p class="heading">{preview.heading || 'The venue'}</p>
-      <p class="when">
-        {#if preview.date}{preview.date}{:else}<span class="blank">The date</span>{/if}<br />
-        {#if preview.timeRange}{preview.timeRange}{:else}<span class="blank">The time</span>{/if}
-      </p>
+    <div class="sheet">
       {#if preview.address}
         <p class="where">
           {#if preview.map}
@@ -60,7 +60,7 @@
         {#if preview.luma}
           <a class="pill primary" href={preview.luma} target="_blank" rel="noopener">RSVP on Luma</a>
         {/if}
-        <span class="pill">Add to calendar</span>
+        <span class="pill" class:primary={!preview.luma}>Add to calendar</span>
         {#if preview.yelp}
           <a class="pill" href={preview.yelp} target="_blank" rel="noopener">Yelp</a>
         {/if}
@@ -71,7 +71,7 @@
     </div>
 
     <p class="line">
-      <span class="muted">In the events list:</span><br />
+      <span class="muted">In the feeds and lists:</span><br />
       <span class:struck={status === 'cancelled'}>
         {preview.listTitle || 'The venue'}, {preview.when || 'the date'}{status === 'cancelled' ? ' (cancelled)' : ''}
       </span>
@@ -82,114 +82,139 @@
 <style>
   h3 {
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     color: var(--muted);
   }
   .note {
     margin: 4px 0 10px;
     font-size: 13px;
   }
-  /* A small copy of the location page, centred like the real one. */
+  /* A small copy of the location page. */
   .page {
     overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface);
-    text-align: center;
   }
-  .banner {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 110px;
-    background: var(--sunken);
-    color: var(--muted);
-    font-size: 13px;
+  .hero {
+    position: relative;
+    height: 190px;
+    background: var(--photo-bg);
+    color: var(--on-photo);
   }
-  .banner img {
+  .photo {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
-  .profile {
-    display: block;
-    width: 72px;
-    height: 72px;
-    margin: -36px auto 0;
-    border: 4px solid var(--surface);
-    border-radius: 50%;
-    background: var(--sunken);
-    object-fit: cover;
-    position: relative;
+  .nobanner {
+    position: absolute;
+    right: 12px;
+    top: 14px;
+    font-size: 12px;
+    opacity: 0.8;
   }
-  .next {
-    margin: 14px 14px 10px;
-    padding: 16px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--highlight);
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+  }
+  .profile {
+    position: absolute;
+    left: 12px;
+    top: 10px;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--on-photo);
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .answer {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
   }
   .eyebrow {
-    margin: 0;
+    margin: 0 0 4px;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-size: 12px;
-    font-weight: bold;
-    color: var(--warn);
+    letter-spacing: 0.1em;
+    font-size: 11px;
   }
   .heading {
-    margin: 6px 0 10px;
-    font-size: 1.5em;
-    font-weight: bold;
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
   .when {
-    font-size: 18px;
-    margin: 0 0 8px;
+    margin: 6px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .blank {
+    font-style: italic;
+    font-weight: 400;
+    opacity: 0.85;
+  }
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
   }
   .where,
   .notes {
-    margin: 0 0 8px;
+    margin: 0;
+    font-size: 14px;
     overflow-wrap: anywhere;
   }
-  .blank {
+  .notes {
     color: var(--muted);
-    font-style: italic;
+    white-space: pre-line;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 14px;
+    gap: 6px;
   }
   .pill {
     display: inline-block;
-    padding: 8px 14px;
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-    color: var(--link);
-    font-size: 14px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
   }
   a.pill:hover {
     text-decoration: none;
     background: var(--sunken);
   }
   .pill.primary {
+    flex: 1 1 120px;
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
   }
   a.pill.primary:hover {
+    border-color: var(--accent-hover);
     background: var(--accent-hover);
   }
   .line {
     margin: 0;
-    padding: 10px 14px 14px;
-    font-size: 15px;
+    padding: 10px 12px 12px;
+    font-size: 14px;
     overflow-wrap: anywhere;
   }
   .line .muted {

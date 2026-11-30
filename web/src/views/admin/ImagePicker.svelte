@@ -82,7 +82,7 @@
     margin-top: 4px;
     padding: 6px;
     border: 1px solid var(--input-border);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--surface);
     color: inherit;
     font: inherit;
@@ -121,7 +121,7 @@
   .tile {
     padding: 0;
     border: 3px solid transparent;
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--sunken);
     cursor: pointer;
     aspect-ratio: 16 / 10;
@@ -134,8 +134,10 @@
     object-fit: cover;
     display: block;
   }
+  /* The chosen picture: the focus blue, which shows on any photo and on
+     both grounds (amber would not, on white). */
   .tile[aria-pressed='true'] {
-    border-color: var(--accent);
+    border-color: var(--focus);
   }
   .none-tile {
     color: var(--muted);

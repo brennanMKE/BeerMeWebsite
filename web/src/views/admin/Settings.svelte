@@ -332,12 +332,14 @@
 <style>
   h2 {
     margin: 0 0 4px;
+    font-size: 22px;
   }
   h3 {
     margin: 20px 0 6px;
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     color: var(--muted);
   }
   h4 {
@@ -345,7 +347,7 @@
   }
   .notice {
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--highlight);
     color: var(--text);
     font-size: 14px;
@@ -354,7 +356,7 @@
     margin: 0 0 14px;
     padding: 10px 14px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 12px;
   }
   .account .muted {
     margin: 2px 0 0;

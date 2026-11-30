@@ -400,9 +400,9 @@
       <fieldset>
         <legend>Pictures</legend>
         <ImagePicker label="Banner" {images} bind:value={form.bannerId} fallback={venuePhoto}
-          hint="Across the top of the page while this is the featured event." />
+          hint="Behind the venue and the date while this is the featured event, then its tile among past bars. Also the link preview." />
         <ImagePicker label="Photo" {images} bind:value={form.photoId} fallback={venuePhoto}
-          hint="The round picture, and the link preview when the page is shared." />
+          hint="The small round picture beside the location's name, and the photo on the home page." />
       </fieldset>
 
       <fieldset>
@@ -502,6 +502,9 @@
   }
   h2 {
     margin: 0;
+    font-size: 26px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
     overflow-wrap: anywhere;
   }
   .standing {
@@ -513,30 +516,40 @@
     gap: 24px;
     margin-top: 14px;
   }
+  /* The form is one panel; its sections are ruled off inside it. */
   form {
     min-width: 0;
+    padding: 4px 18px 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
   }
   fieldset {
     min-width: 0;
-    margin: 0 0 14px;
-    padding: 2px 14px 6px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    margin: 0;
+    padding: 12px 0 8px;
+    border: none;
+    border-bottom: 1px solid var(--border);
   }
   legend {
-    padding: 0 6px;
-    font-size: 13px;
-    font-weight: bold;
+    float: left;
+    width: 100%;
+    padding: 0 0 4px;
+    font-size: 12px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     color: var(--muted);
+  }
+  legend + * {
+    clear: both;
   }
   .sub {
     margin: 4px 0 12px;
     padding: 4px 12px 10px;
-    border-left: 3px solid var(--border);
+    border-left: 3px solid var(--input-border);
     background: var(--sunken);
-    border-radius: 0 6px 6px 0;
+    border-radius: 0 8px 8px 0;
   }
   .sub-title {
     margin: 6px 0 0;
@@ -570,10 +583,13 @@
     gap: 8px;
   }
   .bar {
-    margin: 0 -4px;
-    padding: 10px 4px 8px;
-    border-top: 1px solid var(--border);
+    margin: 0 -18px;
+    padding: 10px 18px 12px;
+    border-radius: 0 0 12px 12px;
     background: var(--surface);
+  }
+  form > fieldset:last-of-type {
+    border-bottom: none;
   }
   .bar .error,
   .state {
@@ -588,6 +604,7 @@
     .bar {
       position: sticky;
       bottom: 0;
+      border-top: 1px solid var(--border);
     }
   }
   @media (min-width: 900px) {

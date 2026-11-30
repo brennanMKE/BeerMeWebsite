@@ -117,13 +117,15 @@ describe('EventEditor', () => {
     await open(ID);
     const preview = $('.preview');
     expect(preview.querySelector('.heading')?.textContent).toBe('Crafty Fox');
-    expect(preview.querySelector('.when')?.textContent).toContain('Tuesday, December 8, 2026');
-    expect(preview.querySelector('.when')?.textContent).toContain('6:00 – 8:00 PM');
+    expect(preview.querySelector('.when')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Tue, Dec 8 · 6:00 – 8:00 PM');
+    // Without a Luma link the calendar is the main button, as on the page.
+    expect(preview.querySelector('span.pill.primary')?.textContent).toBe('Add to calendar');
     expect(preview.textContent).not.toContain('RSVP on Luma');
 
     type('#ev-luma', 'https://luma.com/sfbeer');
     type('#ev-start', '18:30');
     expect(preview.querySelector('a.pill.primary')?.getAttribute('href')).toBe('https://luma.com/sfbeer');
+    expect(preview.querySelector('span.pill.primary')).toBeNull();
     expect(preview.querySelector('.line')?.textContent).toContain('Crafty Fox, Tuesday, 12/8, 6:30PM');
 
     // A title that only repeated the old venue's name follows the new venue.

@@ -193,12 +193,14 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
   }
   h2 {
     margin: 0;
+    font-size: 22px;
   }
   h3 {
     margin: 22px 0 6px;
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     color: var(--muted);
   }
   code {
@@ -208,8 +210,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
   .made {
     margin: 16px 0;
     padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--highlight);
   }
   .made h3 {
@@ -225,8 +226,10 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     min-width: 0;
     padding: 8px;
     border: 1px solid var(--input-border);
-    border-radius: 6px;
-    font-family: ui-monospace, Menlo, monospace;
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--mono);
     font-size: 13px;
   }
   .msg {
@@ -238,8 +241,9 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
   pre {
     margin: 4px 0 12px;
     padding: 10px;
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--sunken);
+    font-family: var(--mono);
     font-size: 12px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -253,7 +257,7 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
   }
   legend {
     padding: 0;
-    font-weight: bold;
+    font-weight: 600;
     font-size: 14px;
   }
   .choice {

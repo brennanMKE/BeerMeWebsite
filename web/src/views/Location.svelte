@@ -40,7 +40,7 @@
       {#if profile}<img src={profile.thumb} alt="" />{/if}
       <h1>{location.name}</h1>
     </div>
-    <div class="answer" aria-labelledby="next-heading">
+    <div class="answer">
       {#if next}
         <p class="eyebrow mono">
           {#if soon}<strong class="soon">{soon}</strong>{/if}
