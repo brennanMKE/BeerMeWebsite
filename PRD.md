@@ -23,10 +23,10 @@ Two more integrations, added after the first draft: every event gets a tracked s
 3. **Passkey-only sign-in** for organizers, through the shared Portiko provider at accounts.beerbeerbeer.me.
 4. **Images in S3 through Poikile**, not in the repository and not on the server's disk.
 5. **Automatic posting to Bluesky and Mastodon**: an announcement when an event is published, a reminder before it, and a cancellation notice if it is cancelled.
-6. **Valid feeds.** Fix the defects in the current ones (§4.3) without changing their URLs.
-7. **Room for more cities.** The `/sf/` path implies chapters; the data model has them from day one even though SF is the only one.
+6. **Valid feeds.** Fix the defects in the current ones (§4.4) without changing their URLs.
+7. **Multiple locations from day one.** `/sf/` is San Francisco, the first location. Others such as `/oak/` (Oakland) and `/sj/` (San Jose) can be added later with no code change, and get the same pages, feeds and social posting as SF (§4.2). SF is the only location for the foreseeable future.
 8. **Tracked short links** for every event, minted through ShortLinks at `go.beerbeerbeer.me`, used in social posts and printed material.
-9. **Luma in step with the site**: each event is on the chapter's Luma calendar, and the admin shows where they differ.
+9. **Luma in step with the site**: each event is on the location's Luma calendar, and the admin shows where they differ.
 
 ### Non-goals (for v1)
 
@@ -40,11 +40,11 @@ Two more integrations, added after the first draft: every event gets a tracked s
 
 | Who | What they do |
 |---|---|
-| **Visitor** | Reads `/sf/`, sees the next event and past ones, subscribes to a feed or follows a social account. Never signs in. |
+| **Visitor** | Reads a location page such as `/sf/`, sees the next event and past ones, subscribes to a feed or follows a social account. Never signs in. |
 | **Subscriber** | A calendar app, feed reader, or bot polling `/sf/ical`, `/sf/rss`, `/sf/atom`. |
 | **Follower** | Sees posts on Bluesky (`@sf.beerbeerbeer.me`) or Mastodon (new account). |
-| **Organizer** | Signs in with a passkey; manages a chapter's events, venues, images and social posts. |
-| **Admin** | An organizer who can also add organizers, manage chapters, and connect social accounts. The first account enrolled is the admin. |
+| **Organizer** | Signs in with a passkey; manages a location's events, venues, images and social posts. |
+| **Admin** | An organizer who can also add organizers, manage locations, and connect social accounts. The first account enrolled is the admin. |
 
 ## 4. URLs and feeds to preserve
 
@@ -52,8 +52,8 @@ Two more integrations, added after the first draft: every event gets a tracked s
 
 | URL | Today | New |
 |---|---|---|
-| `https://www.beerbeerbeer.me/` | Static page, one tile linking to SF | SPA route listing chapters (just SF for now) |
-| `https://www.beerbeerbeer.me/sf/` | Static page + SSI fragment | SPA route for the SF chapter, with server-rendered meta tags (§6.4) |
+| `https://www.beerbeerbeer.me/` | Static page, one tile linking to SF | SPA route listing locations (just SF for now) |
+| `https://www.beerbeerbeer.me/sf/` | Static page + SSI fragment | SPA route for the SF location, with server-rendered meta tags (§6.4) |
 | `https://www.beerbeerbeer.me/sf` (no slash) | Works | 301 to `/sf/` |
 | `webcal://www.beerbeerbeer.me/sf/ical` (= `https://…/sf/ical`) | CGI, `text/calendar` | Go handler, `text/calendar; charset=utf-8` |
 | `https://www.beerbeerbeer.me/sf/rss` | CGI, `application/rss+xml` | Go handler, same type |
@@ -61,20 +61,41 @@ Two more integrations, added after the first draft: every event gets a tracked s
 | `https://www.beerbeerbeer.me/sf/events` | CGI HTML fragment, used by SSI | Keep serving the fragment (other sites may embed it); not used by the SPA |
 | `https://www.beerbeerbeer.me/sf/events.json` | Static file | Keep, generated from the database, same shape as today plus new fields |
 | `https://www.beerbeerbeer.me/sf/*.jpg`, `*.png`, `/images/*.png`, `/favicon.ico` | Static files | Keep working. Old image paths 301 to the Poikile-served URL of the migrated asset; feed icons and favicon ship in the SPA's `public/` |
-| `https://sf.beerbeerbeer.me/.well-known/atproto-did` | Returns `did:plc:soiwup4dlevrwj57xpaach74` | **Must keep working**: it is how Bluesky verifies the `sf.beerbeerbeer.me` handle. Served by the Go app for the `sf.` host (DID stored per chapter), or left as a static file in Apache. Do not break this during cutover. |
+| `https://sf.beerbeerbeer.me/.well-known/atproto-did` | Returns `did:plc:soiwup4dlevrwj57xpaach74` | **Must keep working**: it is how Bluesky verifies the `sf.beerbeerbeer.me` handle. Served by the Go app for the `sf.` host (DID stored per location), or left as a static file in Apache. Do not break this during cutover. |
 
-The general rule: a chapter is a slug, and every chapter gets `/{slug}/`, `/{slug}/ical`, `/{slug}/rss`, `/{slug}/atom`, `/{slug}/events`, `/{slug}/events.json`.
+The URLs above are not special cases for SF: they are what every location gets, with `sf` as the first location's slug (§4.2). The `<link rel="alternate">` tags for the three feeds stay in the `<head>` of each location page, so feed readers keep discovering them.
 
-The `<link rel="alternate">` tags for the three feeds stay in the `<head>` of `/sf/`, so feed readers keep discovering them.
+### 4.2 Multiple locations
 
-### 4.2 Social accounts
+Each location is identified by a short **slug** that is its first path segment. SF is the first; Oakland and San Jose are examples of what comes next.
+
+| Location | Slug | Page | Feeds | Bluesky handle (optional) |
+|---|---|---|---|---|
+| San Francisco | `sf` | `/sf/` | `/sf/ical`, `/sf/rss`, `/sf/atom` | `@sf.beerbeerbeer.me` (exists) |
+| Oakland | `oak` | `/oak/` | `/oak/ical`, `/oak/rss`, `/oak/atom` | `@oak.beerbeerbeer.me` |
+| San Jose | `sj` | `/sj/` | `/sj/ical`, `/sj/rss`, `/sj/atom` | `@sj.beerbeerbeer.me` |
+
+Rules:
+
+- **Every location gets the same URL set**: `/{slug}/`, `/{slug}` (301 to the slash form), `/{slug}/ical`, `/{slug}/rss`, `/{slug}/atom`, `/{slug}/events`, `/{slug}/events.json`, and `/{slug}/events/{event}` for a single event (with `/{slug}/events/{event}.ics`). One router pattern serves them all; no location is hard-coded, including SF.
+- **Slugs** are 2–16 lowercase ASCII letters, digits or hyphens, starting with a letter. They are **permanent**: once a location is published its slug never changes, because calendar subscriptions and feed readers hold its URLs. A location can be hidden (archived), which keeps its feeds serving past events and stops new posts, but it is never renamed or deleted while published.
+- **Reserved slugs** that can never be a location, because the site uses them: `admin`, `api`, `auth`, `id`, `media`, `images`, `assets`, `static`, `well-known`, `feeds`, `ical`, `rss`, `atom`, `events`, `www`, `favicon.ico`, `robots.txt`, `sitemap.xml`. Validation rejects these in the admin screen and the database (check constraint).
+- **Unknown slugs** return a real 404 page with status 404, not the SPA shell with 200.
+- **Each location has its own**: name (e.g. "SF Beer", "Oakland Beer"), description, time zone, default start and end time, banner and profile image, venues, events, image bucket, social connections, hashtags, and post templates. Venues belong to one location.
+- **Social accounts are per location.** Each location may connect its own Bluesky account (handle `{slug}.beerbeerbeer.me` by convention) and Mastodon account, or none. A location with no connection simply doesn't post. The `{slug}.beerbeerbeer.me` host serves `/.well-known/atproto-did` from the DID stored on the location, so adding a handle needs only a DNS record for the subdomain pointing at the server, not a code change. Apache's vhost accepts `*.beerbeerbeer.me` for this.
+- **Organizers are per location.** An organizer is granted one or more locations; admins see all. Someone who runs Oakland can't edit SF.
+- **The home page** (`/`) lists published locations, each linking to `/{slug}/` with its next event. With one location it looks like today's single SF tile.
+- **Combined feeds** (`/ical`, `/rss`, `/atom` covering every location) are optional and not in v1; if added later they must not collide with location slugs, which the reserved list guarantees.
+- **Sitemap** (`/sitemap.xml`) lists every published location page and event.
+
+### 4.3 Social accounts
 
 | Network | Account | Status |
 |---|---|---|
 | Bluesky | `@sf.beerbeerbeer.me` (`did:plc:soiwup4dlevrwj57xpaach74`) | Exists. Posted to by hand today. |
-| Mastodon | **New**, e.g. `@sfbeer@<instance>` | To be created. See open question Q1. Verify it with a `rel="me"` link on `/sf/`. |
+| Mastodon | **New**, e.g. `@sfbeer@<instance>` | To be created for SF; other locations may get their own (Q7). See open question Q1. Verify it with a `rel="me"` link on `/sf/`. |
 
-### 4.3 Feed defects to fix (URLs unchanged)
+### 4.4 Feed defects to fix (URLs unchanged)
 
 Found by fetching the live feeds on 2026-11-29:
 
@@ -90,11 +111,11 @@ Because today's iCal UIDs are random per request, there is nothing to preserve t
 
 ### 5.1 Public site
 
-- **Chapter page (`/sf/`)**: banner and profile image, name and description, feed and social icons (iCal, RSS, Atom, Bluesky, Mastodon), the next event prominently (venue, date, time, address, map link, Yelp link, photo), then upcoming and past events.
-- **Home (`/`)**: one tile per chapter, as today.
+- **Location page (`/sf/`)**: banner and profile image, name and description, feed and social icons (iCal, RSS, Atom, Bluesky, Mastodon), the next event prominently (venue, date, time, address, map link, Yelp link, photo), then upcoming and past events.
+- **Home (`/`)**: one tile per location, as today.
 - Mobile first, fast on a phone in a bar: the public route must be small (aim for under 50 KB of JS for the public bundle, admin code split out).
 - Add-to-calendar link per event (single-event `.ics`), in addition to the subscription.
-- Times always shown in the chapter's time zone.
+- Times always shown in the location's time zone.
 
 ### 5.2 Admin (organizers)
 
@@ -105,7 +126,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Events**: create, edit, duplicate (the usual case: same time, new bar), publish, unpublish, cancel. Draft events do not appear anywhere public.
 - **Venues**: name, address, Yelp URL, map URL, default photo. Venues are reused (Fieldwork has hosted twice).
 - **Images**: upload banner and photo through Poikile (pre-signed PUT), pick an existing one, crop focal point for the banner.
-- **Chapters**: name, slug, description, time zone, default start/end time, profile and banner image, Bluesky and Mastodon connections. Admin only.
+- **Locations**: name, slug, description, time zone, default start/end time, profile and banner image, Bluesky and Mastodon connections. Admin only.
 - **Organizers**: invite by code, remove, mark admin. Admin only.
 - **Social posts**: see and edit the drafts for each event before they go out (§5.4).
 - **Audit log**: who changed what, when.
@@ -117,7 +138,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 **Added 2026-11-29.** Modeled on OpenCircuitSF's `internal/api`, `internal/publicapi`, `internal/mcpserver` and `internal/publicmcp`. Details: `docs/api.md`, `docs/mcp.md`.
 
 - **One operation registry** (`internal/apiv1`, operations in `internal/operations`) drives the REST API at `/api/v1`, its OpenAPI 3.1 document at `/api/v1/openapi.json`, and two MCP servers. REST and MCP share validation, code and one error envelope. The admin SPA calls the same operations with its browser session.
-- **Public, read-only** (`/api/v1/…`, MCP at `/mcp`): chapters, events, the next event, venues, feed links, a `guide`. No key, CORS `*`, per-IP rate limit, cacheable. Never drafts or organizer data.
+- **Public, read-only** (`/api/v1/…`, MCP at `/mcp`): locations, events, the next event, venues, feed links, a `guide`. No key, CORS `*`, per-IP rate limit, cacheable. Never drafts or organizer data.
 - **Admin** (`/api/v1/admin/…`, MCP at `/admin/mcp`): every admin feature (events, venues, images, social posts, organizers, audit log; social credentials and settings are session only). An API key (`bm_…`, SHA-256 at rest, scopes, 90-day default expiry, revocable, tied to an organizer) or the browser session with the same-origin check. Keys are managed only from the session. The MCP tool list follows the key's scopes.
 - **Images over MCP**: a single-use upload ticket and a `curl` command; the server never fetches a URL.
 
@@ -131,7 +152,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Each site is a first-party client** registered at the provider, which lists it under "Your sites" on the account page. Registering one: `portiko register-client -first-party -scopes openid,profile,email,offline_access <id> <audience> <redirect>`, then `set-logout-uri`, `set-events-uri`, and (until Kolonnade/Portiko#2) SQL for `display_name` and `post_logout_redirect_uris`. Run it on photon so the secret is never in argv elsewhere.
 - **This site** (www) becomes client `www-beerbeerbeer` ("SF Beer"), audience `https://www.beerbeerbeer.me`, redirect `/auth/callback`, back-channel logout `/auth/backchannel`, events `/auth/events`, post-logout `/`. Its secret is already in the vault (`beer_me.prod.photon.beerme.portiko_client_secret`).
 - The site is a relying party through Portiko's `rp` and `rp/session/pgstore`, with `PORTIKO_ISSUER=https://accounts.beerbeerbeer.me`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`. ShortLinks' external mode (ShortLinks #0194) is the working reference. If the provider is down at startup, the public site still serves and sign-in answers 503 until discovery succeeds.
-- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` and chapter membership. The first organizer is the address in `ADMIN_EMAIL`; later organizers join by an invite an admin creates, and anyone else who signs in sees "not an organizer".
+- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` and location membership. The first organizer is the address in `ADMIN_EMAIL`; later organizers join by an invite an admin creates, and anyone else who signs in sees "not an organizer".
 - Cookies are host-only `__Host-` cookies.
 
 Portiko and Poikile are imported as Go modules (`github.com/Kolonnade/Portiko`, `github.com/Kolonnade/Poikile`), pinned to a commit. **Do not copy their code**; open an issue upstream if something needed is unexported. During development a `go.work` in a parent directory may point at local checkouts, as Agora does; the committed `go.mod` must build without it.
@@ -140,28 +161,28 @@ Portiko and Poikile are imported as Go modules (`github.com/Kolonnade/Portiko`, 
 
 Reference: OpenCircuitSF's `internal/bluesky`, `internal/mastodon`, `internal/outbox`, and `docs/social-posts.md` in `~/Developer/OpenCircuitSF/Website`. Those are `internal` packages, so adapt them into this repo; keep their tests.
 
-- **Connections**, per chapter, stored encrypted at rest:
+- **Connections**, per location, stored encrypted at rest:
   - Bluesky: handle + app password (atproto `createSession`, refresh the session, `createRecord` for `app.bsky.feed.post`), with link facets, hashtag facets, an external embed card for the event URL, and image upload (`uploadBlob`) for the event photo, with alt text.
   - Mastodon: instance URL + access token with `write:statuses write:media` scope; `POST /api/v2/media` then `POST /api/v1/statuses` with an `Idempotency-Key` header.
-- **Post kinds per event**: *announce* (when published, or at a set lead time), *reminder* (day of, e.g. 10:00), *cancelled* (when cancelled after an announcement). Each kind has a default template per chapter, rendered into a draft the organizer can edit per network (Bluesky's 300-grapheme limit and Mastodon's 500-character limit are checked in the editor).
+- **Post kinds per event**: *announce* (when published, or at a set lead time), *reminder* (day of, e.g. 10:00), *cancelled* (when cancelled after an announcement). Each kind has a default template per location, rendered into a draft the organizer can edit per network (Bluesky's 300-grapheme limit and Mastodon's 500-character limit are checked in the editor).
 - **Outbox**: every post is a row with a scheduled time, network, body, idempotency key and state (`draft`, `scheduled`, `sending`, `sent`, `failed`, `cancelled`). A worker in the same binary sends due rows, retries with backoff, and never sends the same row twice (the idempotency key and the stored remote URI/ID guard retries). Editing an event after its announcement does not repost; it flags the draft as stale.
-- **Hashtags** on the last line, lowercase, at most two (`#sanfrancisco #swiftlang` as defaults; configurable per chapter).
+- **Hashtags** on the last line, lowercase, at most two (`#sanfrancisco #swiftlang` as defaults; configurable per location).
 - **Kill switch**: a server setting that pauses all sending, and a dry-run mode for development that logs instead of posting.
 - Record the remote post URL on the event, and show it in admin.
 
-**Built 2026-11-29** (details: `docs/social-posts.md`). Credentials are sealed per chapter with AES-256-GCM under `ENCRYPTION_KEY` (chapter id and network as associated data), write-only, and changed only from an admin's browser session in Settings (`/admin/settings`); without the key, connections are off and the site still works. Publishing writes an announce post per connected network after a grace period (default 2 minutes) and a reminder at 10:00 local on the day; cancelling after the announcement writes a cancelled post, before it just drops pending posts; unpublishing drops pending posts; an edit rewrites unsent, unedited posts and marks sent or hand-edited ones stale. Templates use `{title}`, `{venue}`, `{date}`, `{time}`, `{address}`, `{url}`, `{hashtags}`; `{url}` is the event's anchor on the site until ShortLinks (§5.6) adds `{short_url}`. The event photo (else the banner) is attached with its alt text; on Bluesky that is an image embed, with a link card only when there is no picture. The pause switch is `server_settings.social_paused`, plus `SOCIAL_PAUSED`; `SOCIAL_DRY_RUN` records without sending. On the API and admin MCP: `social:read` and `social:write` (§5.8).
+**Built 2026-11-29** (details: `docs/social-posts.md`). Credentials are sealed per location with AES-256-GCM under `ENCRYPTION_KEY` (location id and network as associated data), write-only, and changed only from an admin's browser session in Settings (`/admin/settings`); without the key, connections are off and the site still works. Publishing writes an announce post per connected network after a grace period (default 2 minutes) and a reminder at 10:00 local on the day; cancelling after the announcement writes a cancelled post, before it just drops pending posts; unpublishing drops pending posts; an edit rewrites unsent, unedited posts and marks sent or hand-edited ones stale. Templates use `{title}`, `{venue}`, `{date}`, `{time}`, `{address}`, `{url}`, `{hashtags}`; `{url}` is the event's anchor on the site until ShortLinks (§5.6) adds `{short_url}`. The event photo (else the banner) is attached with its alt text; on Bluesky that is an image embed, with a link card only when there is no picture. The pause switch is `server_settings.social_paused`, plus `SOCIAL_PAUSED`; `SOCIAL_DRY_RUN` records without sending. On the API and admin MCP: `social:read` and `social:write` (§5.8).
 
 ### 5.5 Images (Poikile)
 
 Follow Agora's pattern (`~/Developer/Kolonnade/Agora/internal/assets`, `internal/server/server.go`):
 
 - `store/s3` in production, `store/fs` (via `STORAGE_DIR`) in development; MinIO optional locally.
-- One bucket per chapter (Poikile `bucket`, a site-specific kind such as `ch`), with keys `"<uuid>/original"` and `"<uuid>/<variant>"`. Filenames and alt text live in Postgres, never in keys.
+- One bucket per location (Poikile `bucket`, a site-specific kind such as `loc`), with keys `"<uuid>/original"` and `"<uuid>/<variant>"`. Filenames and alt text live in Postgres, never in keys.
 - Upload by pre-signed PUT, limited to images and a size cap (e.g. 15 MB).
 - `process/image` produces display sizes (banner, card, thumbnail, social) with private metadata (EXIF GPS) stripped; the original is kept untouched.
-- Served through the app at `/media/{asset}/{variant}` by Poikile's `serve` handler and its two-tier cache. Poikile never decides who may see an asset; the site's resolver allows any asset attached to a published event or chapter, and organizers for anything else.
+- Served through the app at `/media/{asset}/{variant}` by Poikile's `serve` handler and its two-tier cache. Poikile never decides who may see an asset; the site's resolver allows any asset attached to a published event or location, and organizers for anything else.
 - Long `Cache-Control` with content-hashed URLs for public images, so Apache or a CDN can cache them.
-- **Migration**: import every image in the old `sf/` directory (banners, photos, profile) into the SF bucket, attach them to the right events and chapter, and 301 the old paths. The oversized `banner (too big).png` is not migrated.
+- **Migration**: import every image in the old `sf/` directory (banners, photos, profile) into the SF bucket, attach them to the right events and location, and 301 the old paths. The oversized `banner (too big).png` is not migrated.
 
 ### 5.6 Short links (ShortLinks)
 
@@ -169,7 +190,7 @@ Follow Agora's pattern (`~/Developer/Kolonnade/Agora/internal/assets`, `internal
 
 - **ShortLinks instance at `go.beerbeerbeer.me`: live since 2026-11-29** (`shortlinks-beerme.service`, port 8087, database `shortlinks_beerme`). It is a separate website and deployment, not part of the beerme binary. It signs in through `accounts.beerbeerbeer.me` (client `go-beerbeerbeer`, "Short Links") using ShortLinks' external-provider mode (#0194); the admin is the organizer's Portiko account. Notes: `~/Developer/AWS/ShortLinks.md`. If a shorter domain is bought later, only `SHORTLINKS_URL` and the instance's `BASE_URL` change; stored links keep their keys.
 - **Client config**: `SHORTLINKS_URL` (default `https://go.beerbeerbeer.me`) and `SHORTLINKS_TOKEN` (an API token, `slk_…`, minted in that instance's Account → API tokens; Brennan stores it in the vault as `beer_me.prod.photon.beerme.shortlinks_token`). Unset means the feature is off and the admin says so.
-- **Per event**: one campaign per event (slug from chapter + date + venue, e.g. `sf-2026-11-10-crafty-fox`) and one link per channel (`bluesky`, `mastodon`, `luma`, `print`), each pointing at the event's anchor with UTM parameters. A custom alias for the main link (`go.beerbeerbeer.me/sf-crafty-fox`). Minted when the event is published, idempotently (ShortLinks de-duplicates on destination), never inside a database transaction.
+- **Per event**: one campaign per event (slug from location + date + venue, e.g. `sf-2026-11-10-crafty-fox`) and one link per channel (`bluesky`, `mastodon`, `luma`, `print`), each pointing at the event's anchor with UTM parameters. A custom alias for the main link (`go.beerbeerbeer.me/sf-crafty-fox`). Minted when the event is published, idempotently (ShortLinks de-duplicates on destination), never inside a database transaction.
 - **Used by**: social post templates (`{short_url}`), the Luma description, and a QR code (ShortLinks' `LinkQRSVG`) downloadable in admin for printing at the bar.
 - **Stats**: the event's campaign click totals shown in admin (`CampaignStats`).
 - Stored per event: `short_campaign`, and per channel the short key and URL (`event_links` table).
@@ -178,10 +199,10 @@ Follow Agora's pattern (`~/Developer/Kolonnade/Agora/internal/assets`, `internal
 
 Luma is where people RSVP and discover the event. Two levels, the first in v1:
 
-1. **Check (v1, no API key)**: read the chapter's Luma calendar through its **public iCal feed**, match Luma events to site events by pinned URL, then by date and title, and show in admin and on the dashboard which published events are not on Luma, which differ (title, time, venue/address) and which Luma events are not on the site. Reference: OpenCircuitSF's `internal/luma` (`checker.go`, `ical.go`, `match.go`, with testdata) and its `luma_calendar_id` server setting and `luma_pin_url` per event.
+1. **Check (v1, no API key)**: read the location's Luma calendar through its **public iCal feed**, match Luma events to site events by pinned URL, then by date and title, and show in admin and on the dashboard which published events are not on Luma, which differ (title, time, venue/address) and which Luma events are not on the site. Reference: OpenCircuitSF's `internal/luma` (`checker.go`, `ical.go`, `match.go`, with testdata) and its `luma_calendar_id` server setting and `luma_pin_url` per event.
 2. **Publish (later, needs Luma Plus API)**: create and update the Luma event from the site through Luma's API (`LUMA_API_KEY`), so organizers enter an event once. Until then, organizers create the Luma event by hand from a "copy for Luma" panel (title, time, address, description with the short link and banner download) and paste its URL back.
 
-- Per chapter: `luma_calendar_id` (or `off`). Per event: `luma_url` (pinned, `https://luma.com/…` or `lu.ma/…`).
+- Per location: `luma_calendar_id` (or `off`). Per event: `luma_url` (pinned, `https://luma.com/…` or `lu.ma/…`).
 - The public page shows **RSVP on Luma** on an event that has a `luma_url`; the feeds and `events.json` carry it too.
 - The Luma check is cached and never blocks a page; a Luma outage shows as `unreachable` in admin.
 
@@ -227,7 +248,7 @@ One binary, one systemd unit, one database. The SPA is built by Vite and embedde
 cmd/beerme/          main: config, migrate, start provider, server, workers
 internal/config/     env loading and validation
 internal/db/         pool, migrations runner
-internal/chapters/   chapters, venues, events (domain + store)
+internal/locations/  locations, venues, events (domain + store)
 internal/feeds/      ical, rss, atom, fragment, events.json
 internal/auth/       relying party, organizers, invites, middleware
 internal/assets/     Poikile wiring and resolver
@@ -247,23 +268,23 @@ docs/                configuration, deployment, feeds, social posting
 
 ### 6.4 SPA and link previews
 
-Link previews (Bluesky, Mastodon, iMessage, Slack) do not run JavaScript. For `/` and `/{slug}/` the Go server fills the embedded `index.html` with real `<title>`, Open Graph, Twitter card, feed `<link rel="alternate">`, and `rel="me"` tags for the chapter and its next event before sending it. It also inlines the chapter's event list as `<noscript>` HTML (the same output as `/sf/events`) so the page reads without JavaScript and for search engines.
+Link previews (Bluesky, Mastodon, iMessage, Slack) do not run JavaScript. For `/` and `/{slug}/` the Go server fills the embedded `index.html` with real `<title>`, Open Graph, Twitter card, feed `<link rel="alternate">`, and `rel="me"` tags for the location and its next event before sending it. It also inlines the location's event list as `<noscript>` HTML (the same output as `/sf/events`) so the page reads without JavaScript and for search engines.
 
 ### 6.5 Data model (first cut)
 
-- `chapters` (id, slug, name, description, time_zone, default_start, default_end, profile_asset, banner_asset, bluesky_did, hashtags, created_at, …)
-- `venues` (id, chapter_id, name, address, yelp_url, map_url, photo_asset)
-- `events` (id uuid, chapter_id, venue_id, title, starts_at timestamptz, ends_at, status `draft|published|cancelled`, banner_asset, photo_asset, notes, sequence, luma_url, published_at, updated_at)
-- `assets` (id, chapter_id, kind, content_type, width, height, alt_text, original_filename, created_by)
-- `organizers` (portiko_subject, display_name, is_admin, created_at, disabled_at), `chapter_organizers`
+- `locations` (id, slug unique and immutable once published, name, description, time_zone, default_start, default_end, profile_asset, banner_asset, bluesky_did, hashtags, created_at, …; `status` and `sort_order` after launch)
+- `venues` (id, location_id, name, address, yelp_url, map_url, photo_asset)
+- `events` (id uuid, location_id, venue_id, title, starts_at timestamptz, ends_at, status `draft|published|cancelled`, banner_asset, photo_asset, notes, sequence, luma_url, published_at, updated_at)
+- `assets` (id, location_id, kind, content_type, width, height, alt_text, original_filename, created_by)
+- `organizers` (portiko_subject, display_name, is_admin, created_at, disabled_at); `location_organizers` after launch
 - `invites` (code hash, created_by, expires_at, used_by)
-- `social_connections` (chapter_id, network, handle/instance, encrypted credentials, status)
+- `social_connections` (location_id, network, handle/instance, encrypted credentials, status)
 - `social_posts` (id, event_id, kind, network, body, scheduled_at, state, idempotency_key, remote_id, remote_url, attempts, last_error)
 - `event_links` (event_id, channel, short_key, short_url, campaign_slug, created_at)
 - `audit_log` (actor, action, subject, before/after JSON, at)
 - `server_settings` (key, value)
 
-Event start and end are stored as `timestamptz`, computed from the chapter's local date and time when entered; feeds render in UTC or with `TZID`.
+Event start and end are stored as `timestamptz`, computed from the location's local date and time when entered; feeds render in UTC or with `TZID`.
 
 ## 7. Migration and cutover
 
@@ -291,9 +312,9 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 ## 10. Milestones
 
 1. **Skeleton** — Go module, config, migrations, embedded SPA placeholder, health check, CI.
-2. **Read-only public site** — chapters, venues, events schema; legacy import; `/`, `/sf/`, all feeds, fragment, events.json, redirects. Feature parity with today.
+2. **Read-only public site** — locations, venues, events schema with SF as the first location; legacy import; generic `/{slug}/…` routing; `/`, `/sf/`, all feeds, fragment, events.json, redirects. Feature parity with today.
 3. **Sign-in** — relying party of accounts.beerbeerbeer.me (provider live), organizers and invites.
-4. **Admin** — OpenCircuitSF-style shell; events, venues, chapters CRUD; dashboard; audit log.
+4. **Admin** — OpenCircuitSF-style shell; events and venues CRUD; dashboard; audit log.
 5. **Images** — Poikile upload, processing, serving; migrate legacy images.
 6. **Social** — Bluesky and Mastodon connections, templates, outbox worker, dry run.
 6a. **Short links and Luma** — ShortLinks instance at `go.beerbeerbeer.me` (live), client, per-event campaigns, QR; Luma iCal check and "copy for Luma".
@@ -304,7 +325,8 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 - **Q1.** Which Mastodon instance hosts the new account (e.g. `mastodon.social`, `sfba.social`, `hachyderm.io`, `iosdev.space`), and what handle?
 - **Q2.** Is the audience still "Swift developers" first? It sets the default hashtags (`#swiftlang`, `#iosdev`, `#sanfrancisco`).
 - ~~**Q3.**~~ Same host: `photon`, PostgreSQL 15.19.
-- **Q4.** Should the `sf.beerbeerbeer.me` host serve anything besides the atproto DID (e.g. redirect to `/sf/`)?
+- **Q4.** Should `{slug}.beerbeerbeer.me` hosts serve anything besides the atproto DID (e.g. redirect to `/{slug}/`)?
+- **Q9.** One Mastodon account per location, or one shared account that posts for every location?
 - **Q5.** Keep the `/sf/events` HTML fragment indefinitely, or retire it after checking server logs for outside users?
 - **Q7.** Is a shorter domain for ShortLinks coming? `go.beerbeerbeer.me` until then.
 - **Q8.** Which Luma calendar (id) is SF Beer's, and is a Luma Plus API key available for publishing to Luma, or is the read-only check enough?
