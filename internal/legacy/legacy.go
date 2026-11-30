@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
@@ -44,6 +45,7 @@ var eventImages = map[string][2]string{
 	"2026-01-13": {"banner-fieldwork.jpg", ""},
 	"2026-02-17": {"banner-barebottle.jpg", "barebottle.jpg"},
 	"2026-05-19": {"banner-biergarten.jpg", "biergarten.jpg"},
+	"2026-06-23": {"banner-mars.jpg", "mars.jpg"},
 	"2026-10-06": {"banner-fieldwork.jpg", "fieldwork.jpg"},
 	"2026-11-10": {"banner-crafty-fox.jpg", "crafty-fox-drink.jpg"},
 }
@@ -204,4 +206,54 @@ func Import(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, dir str
 	}
 	log.Info("legacy import done", "chapter", sfSlug, "events", len(old.Events), "images", len(ids))
 	return nil
+}
+
+// AttachImage stores the image at path in the chapter's bucket and sets it as
+// the banner or photo of the chapter's event on date (YYYY-MM-DD, local). The
+// image keeps its old-site path (/<slug>/<file name>), and an image already
+// stored under that path is reused, so running it twice changes nothing.
+func AttachImage(ctx context.Context, pool *pgxpool.Pool, as *assets.Service, slug, date, role, path, alt string) error {
+	column := map[string]string{"banner": "banner_asset", "photo": "photo_asset"}[role]
+	if column == "" {
+		return fmt.Errorf("legacy: role must be banner or photo, not %q", role)
+	}
+	var chapterID, bkt, tz string
+	err := pool.QueryRow(ctx, `SELECT id, bucket, time_zone FROM chapters WHERE slug = $1`, slug).Scan(&chapterID, &bkt, &tz)
+	if err != nil {
+		return fmt.Errorf("legacy: chapter %s: %w", slug, err)
+	}
+	var eventID, title string
+	err = pool.QueryRow(ctx, `SELECT id, title FROM events WHERE chapter_id = $1
+		AND (starts_at AT TIME ZONE $2)::date = $3::date`, chapterID, tz, date).Scan(&eventID, &title)
+	if err != nil {
+		return fmt.Errorf("legacy: no single %s event on %s: %w", slug, date, err)
+	}
+	legacyPath := "/" + slug + "/" + filepath.Base(path)
+	var assetID string
+	err = pool.QueryRow(ctx, `SELECT id FROM assets WHERE legacy_path = $1`, legacyPath).Scan(&assetID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if alt == "" {
+			alt = map[string]string{"banner": "Banner for SF Beer at ", "photo": "Photo at "}[role] + title
+		}
+		if assetID, err = as.Put(ctx, assets.Upload{ChapterID: chapterID, Bucket: bkt, Filename: filepath.Base(path),
+			AltText: alt, LegacyPath: legacyPath, Data: data}); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE events SET `+column+` = $2, sequence = sequence + 1, updated_at = now()
+			WHERE id = $1 AND `+column+` IS DISTINCT FROM $2`, eventID, assetID)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO audit_log (action, subject, detail) VALUES ('event.image_attached', $1, $2)`,
+			"event:"+eventID, map[string]string{"role": role, "asset": assetID, "file": filepath.Base(path)})
+		return err
+	})
 }

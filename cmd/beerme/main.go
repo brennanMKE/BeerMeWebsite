@@ -3,6 +3,8 @@
 //	beerme                       serve (migrates first)
 //	beerme migrate               apply migrations and exit
 //	beerme import-legacy <dir>   import the old static site at dir
+//	beerme attach-image <slug> <YYYY-MM-DD> banner|photo <file> [alt text]
+//	                             add an image to an existing event
 package main
 
 import (
@@ -80,6 +82,19 @@ func run(log *slog.Logger, args []string) error {
 			return errors.New("usage: beerme import-legacy <dir of the old beerbeerbeer.me site>")
 		}
 		return legacy.Import(ctx, pool, as, args[1], log)
+	case "attach-image":
+		if len(args) != 5 && len(args) != 6 {
+			return errors.New("usage: beerme attach-image <slug> <YYYY-MM-DD> banner|photo <file> [alt text]")
+		}
+		alt := ""
+		if len(args) == 6 {
+			alt = args[5]
+		}
+		if err := legacy.AttachImage(ctx, pool, as, args[1], args[2], args[3], args[4], alt); err != nil {
+			return err
+		}
+		log.Info("image attached", "chapter", args[1], "date", args[2], "role", args[3], "file", args[4])
+		return nil
 	case "", "serve":
 	default:
 		return fmt.Errorf("unknown command %q", cmd)
