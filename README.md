@@ -31,7 +31,7 @@ Needs Go 1.26+, Node 22+, and PostgreSQL 16+.
 cp .env.example .env          # then set COOKIE_KEY (openssl rand -hex 32)
 createdb beerme
 make build                    # builds web/ and bin/beerme
-./bin/beerme import-legacy ../beerbeerbeer.me   # once: events and images from the old site
+./bin/beerme import-legacy legacy   # once: events and images from the old site (legacy/)
 ./bin/beerme                  # http://localhost:8090/sf/
 ```
 
