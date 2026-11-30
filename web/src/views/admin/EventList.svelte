@@ -1,12 +1,15 @@
 <!--
   The events list. It leads with what an organizer comes here for once a
-  month: what the public page shows as next, whether anything is announced
-  at all, and one button to start next month from the last event. Drafts can
-  be published from their row.
+  month: what the public page shows as next and what that event still lacks,
+  item by item, then one button to start next month from the last event.
+  Every readiness line comes from data the server returns: the event's own
+  fields, and its social posts when they load. Drafts can be published from
+  their row.
 -->
 <script lang="ts">
   import { api, type AdminEvent } from '../../lib/adminApi';
-  import { confirmCopy, daysUntil, doneMessage, missing, plan, relativeDay } from '../../lib/adminEvents';
+  import { confirmCopy, daysUntil, doneMessage, missing, plan, readiness, relativeDay, shortDate } from '../../lib/adminEvents';
+  import { postChecks, socialApi, type Post } from '../../lib/social';
   import { ask, flash } from './dialog.svelte';
   import { link, navigate } from './router.svelte';
 
@@ -26,6 +29,22 @@
 
   const p = $derived(events ? plan(events) : null);
   const past = $derived(p ? (allPast ? p.past : p.past.slice(0, pastShown)) : []);
+
+  // The location's zone, for when a post goes out; and the next event's
+  // posts. Either can fail to load: the lines that need them are then left
+  // out, never guessed.
+  let timeZone = $state('');
+  let posts = $state<{ id: string; items: Post[] } | null>(null);
+  $effect(() => {
+    api.location(slug).then((l) => (timeZone = l.timeZone), () => {});
+  });
+  const nextId = $derived(p?.next?.id ?? '');
+  $effect(() => {
+    const id = nextId;
+    if (!id) return;
+    socialApi.posts(id).then((items) => (posts = { id, items }), () => {});
+  });
+  const social = $derived(posts && posts.id === nextId && timeZone ? postChecks(posts.items, timeZone) : []);
   const lacks = (e: AdminEvent) => {
     const m = missing(e);
     return m.length ? 'Still needs ' + m.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : '';
@@ -68,22 +87,38 @@
   }
 </script>
 
-{#snippet row(e: AdminEvent)}
-  <li>
-    <a href="/admin/events/{e.id}" onclick={link}>
-      {#if e.banner}<img src={e.banner} alt="" />{:else}<span class="noimg"></span>{/if}
-      <span class="text">
-        <span class="title">{e.title}</span>
-        <span class="muted">{e.when}{e.venue && e.venue.name !== e.title ? ' · ' + e.venue.name : ''}</span>
-      </span>
-      <span class="badge {e.status}">{e.status}</span>
-    </a>
-    {#if e.status === 'draft'}
-      <button type="button" class="button go small" disabled={busy} onclick={() => publish(e)}>
-        Publish…<span class="sr"> {e.title}, {e.when}</span>
-      </button>
-    {/if}
-  </li>
+{#snippet table(label: string, list: AdminEvent[])}
+  <div class="table-wrap">
+    <table class="rows" aria-label={label}>
+      <thead>
+        <tr><th scope="col">Date</th><th scope="col">Event</th><th scope="col">Status</th></tr>
+      </thead>
+      <tbody>
+        {#each list as e (e.id)}
+          <tr>
+            <td class="date mono">{shortDate(e.date)}</td>
+            <td class="event">
+              <a href="/admin/events/{e.id}" onclick={link}>
+                {#if e.banner}<img src={e.banner} alt="" />{:else}<span class="noimg"></span>{/if}
+                <span class="text">
+                  <span class="title">{e.title}</span>
+                  <span class="muted">{e.when}{e.venue && e.venue.name !== e.title ? ' · ' + e.venue.name : ''}</span>
+                </span>
+              </a>
+            </td>
+            <td class="status">
+              <span class="badge {e.status}">{e.status}</span>
+              {#if e.status === 'draft'}
+                <button type="button" class="button go small" disabled={busy} onclick={() => publish(e)}>
+                  Publish…<span class="sr"> {e.title}, {e.when}</span>
+                </button>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {/snippet}
 
 <div class="head">
@@ -106,29 +141,47 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <section class="next" class:none={!p.next} aria-labelledby="next-label">
-    <p class="eyebrow" id="next-label">Next on the site</p>
     {#if p.next}
       {@const e = p.next}
       <div class="next-body">
         {#if e.banner}<img src={e.banner} alt="" />{/if}
         <div class="text">
+          <p class="eyebrow" id="next-label">Next on the site{until(e) ? ' · ' + until(e) : ''}</p>
           <a class="next-title" href="/admin/events/{e.id}" onclick={link}>{e.title}</a>
-          <span>{e.when} · {until(e)}</span>
-          {#if e.venue?.address}<span class="muted">{e.venue.address}</span>{/if}
+          <span class="mono">{e.when}</span>
           {#if lacks(e)}<span class="warn small">{lacks(e)}</span>{/if}
         </div>
+        <div class="row">
+          <a class="button primary small" href="/admin/events/{e.id}" onclick={link}>Edit</a>
+          <a class="button small" href={e.url} target="_blank" rel="noopener">View on the site</a>
+        </div>
       </div>
-      <div class="row">
-        <a class="button small" href="/admin/events/{e.id}" onclick={link}>Edit</a>
-        <a class="button small" href={e.url} target="_blank" rel="noopener">View on the site</a>
-      </div>
+      <ul class="checks" aria-label="What the public page has for {e.title}">
+        {#each readiness(e) as c (c.label)}
+          <li>
+            <span class="k">{c.label}</span>
+            <span class="d">{c.detail}</span>
+            <span class="badge {c.state}">{c.state}</span>
+          </li>
+        {/each}
+        {#each social as c (c.label)}
+          <li>
+            <span class="k">{c.label}</span>
+            <span class="d">{c.detail}</span>
+            <span class="badge post-{c.state}">{c.state}</span>
+          </li>
+        {/each}
+      </ul>
     {:else}
-      <p class="nothing"><strong>Nothing is announced.</strong> The public page says the next one will be announced soon.</p>
-      {#if p.drafts.length > 0}
-        <p class="muted">
-          {p.drafts.length === 1 ? 'There is a draft' : `There are ${p.drafts.length} drafts`} below, ready to finish and publish.
-        </p>
-      {/if}
+      <div class="nothing">
+        <p class="eyebrow" id="next-label">Next on the site</p>
+        <p><strong>Nothing is announced.</strong> The public page says the next one is to be announced.</p>
+        {#if p.drafts.length > 0}
+          <p class="muted">
+            {p.drafts.length === 1 ? 'There is a draft' : `There are ${p.drafts.length} drafts`} below, ready to finish and publish.
+          </p>
+        {/if}
+      </div>
     {/if}
   </section>
 
@@ -143,21 +196,17 @@
 
   {#if p.drafts.length > 0}
     <h3>Drafts</h3>
-    <ul class="rows">
-      {#each p.drafts as e (e.id)}{@render row(e)}{/each}
-    </ul>
+    {@render table('Drafts', p.drafts)}
   {/if}
+
   {#if p.upcoming.length > 0}
     <h3>Also coming up</h3>
-    <ul class="rows">
-      {#each p.upcoming as e (e.id)}{@render row(e)}{/each}
-    </ul>
+    {@render table('Also coming up', p.upcoming)}
   {/if}
+
   {#if p.past.length > 0}
     <h3>Past</h3>
-    <ul class="rows">
-      {#each past as e (e.id)}{@render row(e)}{/each}
-    </ul>
+    {@render table('Past', past)}
     {#if p.past.length > pastShown && !allPast}
       <button type="button" class="button small more" onclick={() => (allPast = true)}>
         Show all {p.past.length} past events
@@ -175,84 +224,126 @@
   }
   h2 {
     margin: 0;
+    font-size: 22px;
   }
   h3 {
-    margin: 22px 0 6px;
-    font-size: 13px;
+    margin: 22px 0 8px;
+    font-size: 12px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     color: var(--muted);
   }
   .empty {
-    margin: 24px 0 8px;
-    padding: 24px 16px;
+    margin: 16px 0 8px;
+    padding: 28px 16px;
     border: 1px dashed var(--input-border);
-    border-radius: 10px;
+    border-radius: 12px;
+    background: var(--surface);
     text-align: center;
   }
   .empty p {
     margin: 0 0 10px;
   }
-  /* The public "Next up" card's colours, so it reads as the same thing. */
   .next {
-    margin: 16px 0 0;
-    padding: 14px 16px;
+    margin: 14px 0 0;
+    overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--highlight);
-  }
-  .next.none {
-    background: var(--sunken);
+    border-radius: 12px;
+    background: var(--surface);
   }
   .eyebrow {
-    margin: 0 0 8px;
+    margin: 0 0 2px;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     font-size: 12px;
-    font-weight: bold;
-    color: var(--warn);
+    font-weight: 600;
+    color: var(--muted);
   }
   .next-body {
     display: flex;
+    flex-wrap: wrap;
     gap: 14px;
-    align-items: flex-start;
+    align-items: center;
+    padding: 14px 16px;
   }
   .next-body img {
-    width: 120px;
-    height: 76px;
+    width: 104px;
+    height: 66px;
     flex: none;
-    border-radius: 6px;
+    border-radius: 8px;
     object-fit: cover;
     background: var(--sunken);
   }
+  .next-body .text {
+    flex: 1 1 220px;
+  }
   .next-title {
     font-size: 22px;
-    font-weight: bold;
+    font-weight: 700;
+    line-height: 1.2;
     overflow-wrap: anywhere;
   }
   .small {
     font-size: 13px;
   }
-  .nothing {
-    margin: 0 0 6px;
-  }
-  .next .muted {
-    margin: 0;
-  }
   .row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 12px;
+  }
+  .checks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+  }
+  .checks li {
+    display: grid;
+    grid-template-columns: minmax(0, 120px) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .checks li:last-child {
+    border-bottom: none;
+  }
+  .k {
+    font-weight: 600;
+  }
+  .d {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .badge.post-sent {
+    color: var(--success);
+  }
+  .badge.post-scheduled {
+    color: var(--link);
+  }
+  .badge.post-draft {
+    background: var(--highlight);
+    color: var(--warn);
+  }
+  .badge.post-failed {
+    color: var(--danger);
+  }
+  .nothing {
+    padding: 14px 16px;
+  }
+  .nothing p {
+    margin: 0 0 6px;
+  }
+  .nothing p:last-child {
+    margin-bottom: 0;
   }
   .plan {
     display: flex;
     align-items: center;
     gap: 12px;
     margin-top: 12px;
-    padding: 10px 16px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
   }
   .plan p {
     flex: 1;
@@ -261,49 +352,83 @@
   .plan .button {
     flex: none;
   }
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
   .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
   }
-  .rows li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  th,
+  td {
+    padding: 8px 14px;
     border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
   }
-  .rows li a {
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+  th {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  tbody tr:hover {
+    background: var(--sunken);
+  }
+  .date {
+    width: 1%;
+    white-space: nowrap;
+  }
+  .event a {
     display: flex;
-    flex: 1;
-    min-width: 0;
     align-items: center;
     gap: 12px;
-    padding: 8px 6px;
+    min-width: 0;
     color: inherit;
   }
-  .rows li a:hover {
-    background: var(--sunken);
+  .event a:hover {
     text-decoration: none;
+  }
+  .event a:hover .title {
+    text-decoration: underline;
   }
   .rows img,
   .noimg {
-    width: 64px;
-    height: 40px;
+    width: 56px;
+    height: 36px;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: 6px;
     background: var(--sunken);
     flex: none;
   }
   .text {
     display: flex;
     flex-direction: column;
-    flex: 1;
     min-width: 0;
     gap: 2px;
   }
   .title {
-    font-weight: bold;
+    font-weight: 600;
+    color: var(--link);
     overflow-wrap: anywhere;
+  }
+  .rows .muted {
+    font-size: 13px;
+  }
+  .status {
+    width: 1%;
+    white-space: nowrap;
+  }
+  .status .button {
+    margin-left: 6px;
   }
   .more {
     margin-top: 12px;
@@ -316,7 +441,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 520px) {
     .plan {
       flex-direction: column;
       align-items: flex-start;
@@ -324,6 +449,21 @@
     .next-body img {
       width: 84px;
       height: 56px;
+    }
+    .checks li {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .checks .d {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    th,
+    td {
+      padding: 8px 10px;
+    }
+    .rows img,
+    .noimg {
+      display: none;
     }
   }
 </style>

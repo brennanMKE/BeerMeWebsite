@@ -135,6 +135,37 @@ export function postWhen(p: Post, timeZone: string): string {
   }
 }
 
+/** A network's posts for one event, summed up for the events list. */
+export interface PostCheck {
+  label: string;
+  detail: string;
+  state: 'sent' | 'scheduled' | 'draft' | 'failed' | 'none';
+}
+
+const kindOrder: Kind[] = ['announce', 'reminder', 'cancelled'];
+
+/**
+ * One line per network that has posts for the event, saying what each post
+ * is doing; the worst state leads. With no posts at all, one line says so:
+ * the list cannot tell whether an account is connected, so it doesn't guess.
+ */
+export function postChecks(posts: Post[], timeZone: string): PostCheck[] {
+  const live = posts.filter((p) => p.state !== 'cancelled');
+  if (live.length === 0) return [{ label: 'Social posts', detail: 'None queued for this event.', state: 'none' }];
+  const out: PostCheck[] = [];
+  for (const network of ['bluesky', 'mastodon'] as Network[]) {
+    const mine = live.filter((p) => p.network === network).sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind));
+    if (mine.length === 0) continue;
+    const has = (...states: PostState[]) => mine.some((p) => states.includes(p.state));
+    out.push({
+      label: networkName[network],
+      detail: mine.map((p) => `${kindName[p.kind]}: ${postWhen(p, timeZone).replace(/^./, (c) => c.toLowerCase())}`).join('. ') + '.',
+      state: has('failed') ? 'failed' : has('draft') ? 'draft' : has('scheduled', 'sending') ? 'scheduled' : 'sent',
+    });
+  }
+  return out;
+}
+
 const slugPath = (slug: string) => `/api/v1/admin/locations/${encodeURIComponent(slug)}/social`;
 const postPath = (id: string) => `/api/v1/admin/social-posts/${encodeURIComponent(id)}`;
 

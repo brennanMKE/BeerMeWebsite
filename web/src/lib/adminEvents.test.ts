@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminEvent, EventInput, ImageInfo, VenueInfo } from './adminApi';
 import {
-  confirmCopy, daysUntil, doneMessage, longDate, mapURL, missing, plan, previewOf, relativeDay, shortWhen, standing,
+  confirmCopy, daysUntil, doneMessage, longDate, mapURL, missing, plan, previewOf, readiness, relativeDay, shortDate, shortWhen, standing,
   timeRange, weekdayOfMonth,
 } from './adminEvents';
 
@@ -53,7 +53,7 @@ describe('preview', () => {
   it('shows what the public page will', () => {
     const p = previewOf(form, venues, images);
     expect(p).toMatchObject({
-      heading: 'Crafty Fox', listTitle: 'Crafty Fox', date: 'Tuesday, December 8, 2026', timeRange: '6:00 – 8:00 PM',
+      heading: 'Crafty Fox', listTitle: 'Crafty Fox', date: 'Tuesday, December 8, 2026', day: 'Tue, Dec 8', timeRange: '6:00 – 8:00 PM',
       when: 'Tuesday, 12/8, 6PM', address: '1700 Mission St', yelp: 'https://yelp.com/biz/fox', notes: 'Back patio', luma: '',
     });
     expect(p.map).toBe('https://maps.apple.com/?q=Crafty+Fox%2C+1700+Mission+St');
@@ -130,5 +130,36 @@ describe('copy', () => {
       'On the site, in the feeds and in calendars since Nov 3, 2026, 12:00 PM.',
     );
     expect(standing({ ...e, status: 'cancelled' }, tz)).toMatch(/^Shown as cancelled/);
+  });
+});
+
+describe('readiness', () => {
+  const base: AdminEvent = {
+    id: 'e', title: 'Fieldwork', status: 'published', date: '2026-10-06', start: '18:00', end: '20:00', when: 'Tuesday, 10/6, 6PM',
+    venue: null, bannerId: null, photoId: null, notes: '', lumaUrl: '', sequence: 0, publishedAt: null, updatedAt: '', url: '', upcoming: true,
+  };
+  const venue = { id: 'v', name: 'Fieldwork', address: '300 Toni Stone Xing', yelp: '', map: '', photoId: null, events: 2 };
+
+  it('names what is set and what its absence costs', () => {
+    expect(readiness(base).map((c) => [c.label, c.state])).toEqual([['Venue', 'missing'], ['Banner', 'missing'], ['Luma', 'missing']]);
+    const full = readiness({ ...base, venue, banner: '/media/x?size=thumb', lumaUrl: 'https://luma.com/sfbeer' });
+    expect(full).toEqual([
+      { label: 'Venue', detail: 'Fieldwork', state: 'ready' },
+      { label: 'Address', detail: '300 Toni Stone Xing', state: 'ready' },
+      { label: 'Banner', detail: 'A photo leads the page.', state: 'ready' },
+      { label: 'Luma', detail: 'luma.com/sfbeer', state: 'ready' },
+    ]);
+    expect(readiness({ ...base, venue: { ...venue, address: '' } })[1]).toMatchObject({ label: 'Address', state: 'missing' });
+  });
+
+  it('agrees with missing() about what is lacking', () => {
+    for (const e of [base, { ...base, venue }, { ...base, venue: { ...venue, address: '' }, banner: '/b' }, { ...base, venue, banner: '/b', lumaUrl: 'https://lu.ma/x' }]) {
+      expect(readiness(e).filter((c) => c.state === 'missing').length).toBe(missing(e).length);
+    }
+  });
+
+  it('writes a table date', () => {
+    expect(shortDate('2026-11-10')).toBe('Nov 10, 2026');
+    expect(shortDate('nope')).toBe('');
   });
 });

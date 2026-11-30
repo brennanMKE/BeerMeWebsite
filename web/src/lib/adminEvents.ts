@@ -22,6 +22,12 @@ export function longDate(date: string): string {
   return d ? fmt(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
 }
 
+/** "Tue, Dec 8" */
+export function shortDay(date: string): string {
+  const d = parseDate(date);
+  return d ? `${fmt(d, { weekday: 'short' })}, ${fmt(d, { month: 'short' })} ${d.getUTCDate()}` : '';
+}
+
 function clock(time: string, minutesAlways: boolean): { text: string; half: string } | null {
   const m = /^(\d{2}):(\d{2})$/.exec(time);
   if (!m) return null;
@@ -91,9 +97,10 @@ export function mapURL(v: NewVenue): string {
 
 /** What the public page will show for the form as it stands. */
 export interface Preview {
-  heading: string; // the "Next up" card's heading: the venue
+  heading: string; // the name over the photo: the venue
   listTitle: string; // the name in the events list: the title, else the venue
   date: string;
+  day: string; // "Tue, Dec 8", as the page's photo carries it
   timeRange: string;
   when: string;
   address: string;
@@ -116,6 +123,7 @@ export function previewOf(f: EventInput, venues: VenueInfo[], images: ImageInfo[
     heading: name || f.title.trim(),
     listTitle: f.title.trim() || name,
     date: longDate(f.date),
+    day: shortDay(f.date),
     timeRange: timeRange(f.start, f.end),
     when: shortWhen(f.date, f.start),
     address: venue?.address.trim() ?? '',
@@ -138,6 +146,48 @@ export function missing(e: AdminEvent): string[] {
   else if (!e.venue.address) out.push('the address');
   if (!e.banner) out.push('a banner image');
   if (!e.lumaUrl) out.push('a Luma link');
+  return out;
+}
+
+/** "Nov 10, 2026": a form date for a table column. */
+export function shortDate(date: string): string {
+  const d = parseDate(date);
+  return d ? fmt(d, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+}
+
+/** One line of the next event's readiness: what is set, or what its absence costs. */
+export interface Check {
+  label: string;
+  detail: string;
+  state: 'ready' | 'missing';
+}
+
+/**
+ * What the public page has for an event, item by item, from the event
+ * itself. The items are the ones missing() names, so the two agree.
+ */
+export function readiness(e: AdminEvent): Check[] {
+  const out: Check[] = [];
+  if (!e.venue) {
+    out.push({ label: 'Venue', detail: 'No venue chosen yet.', state: 'missing' });
+  } else {
+    out.push({ label: 'Venue', detail: e.venue.name, state: 'ready' });
+    out.push(
+      e.venue.address
+        ? { label: 'Address', detail: e.venue.address, state: 'ready' }
+        : { label: 'Address', detail: 'None, so the page cannot say where it is or link to a map.', state: 'missing' },
+    );
+  }
+  out.push(
+    e.banner
+      ? { label: 'Banner', detail: 'A photo leads the page.', state: 'ready' }
+      : { label: 'Banner', detail: "None, so the page falls back to the location's banner.", state: 'missing' },
+  );
+  out.push(
+    e.lumaUrl
+      ? { label: 'Luma', detail: e.lumaUrl.replace(/^https:\/\//, ''), state: 'ready' }
+      : { label: 'Luma', detail: 'No link, so the page has no RSVP button.', state: 'missing' },
+  );
   return out;
 }
 

@@ -37,131 +37,187 @@
   });
 </script>
 
-<main class="admin" class:wide={page.kind === 'event'}>
-  <p class="crumb"><a href="/sf/">← SF Beer</a></p>
-  <h1>Organizers</h1>
-
-  {#if !me.signInEnabled}
-    <p>Sign-in isn't set up on this server.</p>
-  {:else if !me.signInReady}
-    <p>Sign-in is unavailable right now. Try again in a minute.</p>
-  {:else if !me.signedIn}
-    <p>Organizers sign in with a passkey through Beer Beer Beer Me accounts.</p>
-    <a class="button primary" href="/auth/login?return_to=/admin">Sign in</a>
-  {:else if me.organizer}
-    <p class="who">
-      {#if me.avatar}<span class="avatar" aria-hidden="true">{me.avatar}</span>{/if}
-      Signed in as <strong>{who}</strong>
-      {#if me.organizer.isAdmin}<span class="tag">Admin</span>{/if}
-    </p>
-    <nav class="tabs" aria-label="Organizers">
-      <a href="/admin/events" onclick={link} aria-current={page.kind === 'list' || page.kind === 'event' ? 'page' : undefined}>Events</a>
-      <a href="/admin/keys" onclick={link} aria-current={page.kind === 'keys' ? 'page' : undefined}>API keys</a>
-      {#if me.organizer.isAdmin}
-        <a href="/admin/settings" onclick={link} aria-current={page.kind === 'settings' ? 'page' : undefined}>Settings</a>
+<div class="admin">
+  <header class="app-header">
+    <div class="inner">
+      <div class="top">
+        <h1>SF Beer <span>· Organizers</span></h1>
+        <div class="account">
+          <a href="/sf/">View the site</a>
+          {#if me.signedIn}
+            {#if me.accountsUrl}<a href={me.accountsUrl}>Your account</a>{/if}
+            <form method="post" action="/auth/logout"><button type="submit" class="button small">Sign out</button></form>
+          {/if}
+        </div>
+      </div>
+      {#if me.signedIn && me.organizer}
+        <nav class="tabs" aria-label="Organizers">
+          <a href="/admin/events" onclick={link} aria-current={page.kind === 'list' || page.kind === 'event' ? 'page' : undefined}>Events</a>
+          <a href="/admin/keys" onclick={link} aria-current={page.kind === 'keys' ? 'page' : undefined}>API keys</a>
+          {#if me.organizer.isAdmin}
+            <a href="/admin/settings" onclick={link} aria-current={page.kind === 'settings' ? 'page' : undefined}>Settings</a>
+          {/if}
+        </nav>
       {/if}
-    </nav>
-    <section class="panel" tabindex="-1" aria-label={labels[page.kind]} bind:this={panel}>
-      {#key page.kind + (page.id ?? '')}
-        {#if page.kind === 'event'}
-          <EventEditor {slug} id={page.id} />
-        {:else if page.kind === 'settings'}
-          <Settings {slug} isAdmin={me.organizer.isAdmin} />
-        {:else if page.kind === 'keys'}
-          <ApiKeys isAdmin={me.organizer.isAdmin} />
-        {:else}
-          <EventList {slug} />
-        {/if}
-      {/key}
-    </section>
-    <ConfirmDialog />
-    <Notice />
-  {:else}
-    <p class="who">Signed in as <strong>{who}</strong>.</p>
-    <p>This account isn't an organizer for SF Beer. Ask an organizer to invite you, then sign in again.</p>
-  {/if}
-
-  {#if me.signedIn}
-    <div class="row">
-      <form method="post" action="/auth/logout"><button type="submit" class="button">Sign out</button></form>
-      {#if me.accountsUrl}<a class="button" href={me.accountsUrl}>Your account</a>{/if}
     </div>
-  {/if}
-</main>
+  </header>
+
+  <main class="body" class:wide={page.kind === 'event'}>
+    {#if !me.signInEnabled}
+      <p>Sign-in isn't set up on this server.</p>
+    {:else if !me.signInReady}
+      <p>Sign-in is unavailable right now. Try again in a minute.</p>
+    {:else if !me.signedIn}
+      <div class="card gate">
+        <p>Organizers sign in with a passkey through Beer Beer Beer Me accounts.</p>
+        <a class="button primary" href="/auth/login?return_to=/admin">Sign in</a>
+      </div>
+    {:else if me.organizer}
+      <p class="who">
+        {#if me.avatar}<span class="avatar" aria-hidden="true">{me.avatar}</span>{/if}
+        Signed in as <strong>{who}</strong>
+        {#if me.organizer.isAdmin}<span class="tag">Admin</span>{/if}
+      </p>
+      <section
+        class="panel"
+        class:card={page.kind === 'keys' || page.kind === 'settings'}
+        tabindex="-1"
+        aria-label={labels[page.kind]}
+        bind:this={panel}
+      >
+        {#key page.kind + (page.id ?? '')}
+          {#if page.kind === 'event'}
+            <EventEditor {slug} id={page.id} />
+          {:else if page.kind === 'settings'}
+            <Settings {slug} isAdmin={me.organizer.isAdmin} />
+          {:else if page.kind === 'keys'}
+            <ApiKeys isAdmin={me.organizer.isAdmin} />
+          {:else}
+            <EventList {slug} />
+          {/if}
+        {/key}
+      </section>
+      <ConfirmDialog />
+      <Notice />
+    {:else}
+      <div class="card gate">
+        <p class="who">Signed in as <strong>{who}</strong>.</p>
+        <p>This account isn't an organizer for SF Beer. Ask an organizer to invite you, then sign in again.</p>
+      </div>
+    {/if}
+  </main>
+</div>
 
 <style>
-  .admin {
-    max-width: 680px;
-    margin: 40px auto;
-    padding: 20px 24px 28px;
+  /* The header runs the width of the window; what is under it is a column. */
+  .app-header {
+    border-bottom: 1px solid var(--border);
     background: var(--surface);
-    box-shadow: var(--shadow-card);
-    border-radius: 10px;
-    text-align: left;
+  }
+  .inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px 20px 0;
+    box-sizing: border-box;
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding-bottom: 12px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  h1 span {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    font-size: 14px;
+  }
+  form {
+    margin: 0;
+  }
+  .tabs {
+    display: flex;
+    gap: 22px;
+    overflow-x: auto;
+    font-size: 15px;
+  }
+  .tabs a {
+    padding: 0 0 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .tabs a:hover {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .tabs a[aria-current='page'] {
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+  .tabs a:focus-visible {
+    outline-offset: -3px;
+  }
+  .body {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 18px 20px 48px;
     box-sizing: border-box;
   }
   /* The editor has the live preview beside the form. */
-  .admin.wide {
-    max-width: 1040px;
-  }
-  h1 {
-    margin: 0 0 16px;
+  .body.wide {
+    max-width: 1080px;
   }
   .who {
-    font-size: 18px;
-    margin-bottom: 4px;
+    margin: 0 0 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .who strong {
+    color: var(--text);
   }
   .avatar {
-    font-size: 22px;
-    margin-right: 4px;
+    margin-right: 2px;
+    font-size: 18px;
   }
   .tag {
     display: inline-block;
     margin-left: 6px;
-    padding: 2px 8px;
+    padding: 1px 8px;
+    border: 1px solid currentColor;
     border-radius: 999px;
-    background: var(--highlight);
     color: var(--warn);
     font-size: 12px;
-    font-weight: bold;
-    vertical-align: middle;
+    font-weight: 600;
+    vertical-align: 1px;
   }
-  .tabs {
-    display: flex;
-    gap: 18px;
-    margin-top: 14px;
-    font-size: 15px;
+  .gate {
+    max-width: 440px;
   }
-  .tabs a {
-    padding-bottom: 2px;
-  }
-  .tabs a[aria-current='page'] {
-    color: inherit;
-    font-weight: bold;
-    border-bottom: 2px solid var(--accent);
-  }
-  .panel {
-    margin: 8px 0 8px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
+  .gate p {
+    margin: 0 0 12px;
   }
   /* Focused by script on navigation only; it is not a control. */
   .panel:focus {
     outline: none;
   }
-  .row {
-    display: flex;
-    gap: 10px;
-    margin-top: 20px;
-  }
-  form {
-    margin: 0;
-  }
   @media (max-width: 480px) {
-    .admin {
-      margin: 0 auto;
-      padding: 16px 14px 24px;
-      border-radius: 0;
+    .inner,
+    .body {
+      padding-left: 14px;
+      padding-right: 14px;
     }
   }
 </style>

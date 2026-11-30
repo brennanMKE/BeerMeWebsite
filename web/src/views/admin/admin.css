@@ -1,19 +1,21 @@
-/* Shared pieces of the organizers' area, in the public site's look: Arial,
-   rounded cards, blue links, all colored by app.css's tokens. Loaded with
-   the admin chunk only. */
+/* Shared pieces of the organizers' area, in the public site's look: system
+   fonts, bordered panels on the page ground, one amber for the main button.
+   Loaded with the admin chunk only. */
 .admin .button {
   display: inline-block;
+  box-sizing: border-box;
   padding: 8px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
   background: var(--surface);
-  color: var(--link);
+  color: var(--text);
   font: inherit;
   font-size: 14px;
+  font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
 }
-.admin .button:hover {
+.admin .button:hover:not(:disabled) {
   text-decoration: none;
   background: var(--sunken);
 }
@@ -27,6 +29,7 @@
   color: var(--on-accent);
 }
 .admin .button.primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
   background: var(--accent-hover);
 }
 .admin .button.go {
@@ -48,42 +51,46 @@
   background: var(--danger-solid);
   color: var(--on-danger);
 }
-/* Without this, .danger:hover's pale background wins and hides the white label. */
 .admin .button.danger.solid:hover:not(:disabled) {
   background: var(--danger-solid);
-  filter: brightness(0.9);
+  filter: brightness(1.12);
 }
 .admin .button.small {
   padding: 5px 10px;
   font-size: 13px;
 }
 
-/* One visible focus ring everywhere, for keyboard use. */
-.admin :is(a, button, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+/* A bordered panel on the page ground. */
+.admin .card {
+  padding: 18px 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
+/* A state, always with its word: an outline in the state's color. */
 .admin .badge {
   display: inline-block;
   flex: none;
-  padding: 2px 8px;
+  padding: 1px 9px;
+  border: 1px solid currentColor;
   border-radius: 999px;
-  background: var(--sunken);
   color: var(--muted);
   font-size: 12px;
-  font-weight: normal;
+  font-weight: 600;
   text-transform: capitalize;
+  white-space: nowrap;
 }
-.admin .badge.published {
-  background: var(--success-bg);
+.admin .badge.published,
+.admin .badge.ready {
   color: var(--success);
 }
-.admin .badge.cancelled {
-  background: var(--danger-bg);
+.admin .badge.cancelled,
+.admin .badge.failed {
   color: var(--danger);
 }
-.admin .badge.draft {
+.admin .badge.draft,
+.admin .badge.missing {
   background: var(--highlight);
   color: var(--warn);
 }
@@ -102,6 +109,9 @@
   margin: 0 0 8px;
   font-size: 14px;
 }
+.admin .mono {
+  font-size: 0.93em;
+}
 
 /* A labelled input with its hint or error underneath. */
 .admin .field {
@@ -110,7 +120,7 @@
 .admin .field > label,
 .admin .field > .label {
   display: block;
-  font-weight: bold;
+  font-weight: 600;
   font-size: 14px;
 }
 .admin .field :is(input, select, textarea) {
@@ -120,7 +130,7 @@
   margin-top: 4px;
   padding: 8px;
   border: 1px solid var(--input-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   color: inherit;
   font: inherit;
@@ -139,4 +149,10 @@
 }
 .admin .field .msg:empty {
   display: none;
+}
+
+@media (max-width: 480px) {
+  .admin .card {
+    padding: 14px 14px 18px;
+  }
 }

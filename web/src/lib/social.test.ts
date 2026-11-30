@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { graphemes, hashtagProblem, mastodonLength, parseHashtags, postLength, unknownPlaceholders } from './social';
+import { graphemes, hashtagProblem, mastodonLength, parseHashtags, postChecks, postLength, unknownPlaceholders, type Post } from './social';
 
 describe('post length', () => {
   it('counts graphemes for Bluesky, as the server does', () => {
@@ -28,5 +28,37 @@ describe('settings checks', () => {
 
   it('finds unknown placeholders', () => {
     expect(unknownPlaceholders('{title} {short_url} {url}', ['{title}', '{url}'])).toEqual(['{short_url}']);
+  });
+});
+
+describe('postChecks', () => {
+  const LA = 'America/Los_Angeles';
+  const post = (network: Post['network'], kind: Post['kind'], state: Post['state'], more: Partial<Post> = {}): Post => ({
+    id: network + kind, eventId: 'e', kind, network, body: '', state, scheduledAt: null, attempts: 0, length: 0, limit: 300, updatedAt: '', ...more,
+  });
+
+  it('says so when there are no posts, without guessing why', () => {
+    expect(postChecks([], LA)).toEqual([{ label: 'Social posts', detail: 'None queued for this event.', state: 'none' }]);
+    expect(postChecks([post('bluesky', 'announce', 'cancelled')], LA)[0].state).toBe('none');
+  });
+
+  it('sums up each network that has posts, announcement first', () => {
+    const checks = postChecks(
+      [
+        post('bluesky', 'reminder', 'scheduled', { scheduledAt: '2026-10-06T10:00:00-07:00' }),
+        post('bluesky', 'announce', 'sent', { sentAt: '2026-09-22T18:02:00-07:00' }),
+      ],
+      LA,
+    );
+    expect(checks).toEqual([
+      { label: 'Bluesky', detail: 'Announcement: sent Tue, Sep 22, 6:02 PM. Day-of reminder: sends Tue, Oct 6, 10:00 AM.', state: 'scheduled' },
+    ]);
+  });
+
+  it('leads with the worst state', () => {
+    const state = (...posts: Post[]) => postChecks(posts, LA).map((c) => c.label + ':' + c.state);
+    expect(state(post('bluesky', 'announce', 'sent'), post('mastodon', 'announce', 'failed', { attempts: 2 }))).toEqual(['Bluesky:sent', 'Mastodon:failed']);
+    expect(state(post('bluesky', 'announce', 'draft'), post('bluesky', 'reminder', 'scheduled'))).toEqual(['Bluesky:draft']);
+    expect(state(post('mastodon', 'announce', 'sending'))).toEqual(['Mastodon:scheduled']);
   });
 });

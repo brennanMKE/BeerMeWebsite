@@ -28,6 +28,7 @@ const button = (text: string) => [...document.querySelectorAll('button')].find((
 describe('EventList', () => {
   let apps: Array<ReturnType<typeof mount>> = [];
   let posts: string[] = [];
+  let social: unknown[] = [];
   /** Mounts the list over a changing set of events; `fail` makes the first load fail. */
   async function open(events: AdminEvent[], act: (url: string) => AdminEvent | null = () => null, fail = false) {
     posts = [];
@@ -41,6 +42,8 @@ describe('EventList', () => {
         fail = false;
         return respond({ error: { code: 'internal', message: 'Something went wrong. Nothing was saved.' } }, 500);
       }
+      if (url.includes('/social-posts')) return respond({ items: social });
+      if (!url.includes('/events')) return respond({ id: 'l', slug: 'sf', name: 'SF Beer', timeZone: 'America/Los_Angeles' });
       return respond({ items: events, nextCursor: null });
     });
     document.body.innerHTML = '';
@@ -51,6 +54,7 @@ describe('EventList', () => {
   afterEach(() => {
     apps.forEach((a) => unmount(a));
     apps = [];
+    social = [];
     if (dialog.current) answer(false);
     notice.text = '';
     vi.unstubAllGlobals();
@@ -67,11 +71,20 @@ describe('EventList', () => {
     expect(next.textContent).toContain('Still needs a venue, a banner image and a Luma link.');
     expect(next.querySelector('a[target=_blank]')?.getAttribute('href')).toBe('https://x/sf/#event-next');
 
+    // Readiness, line by line, from the event itself; no posts are queued.
+    const checks = [...next.querySelectorAll('.checks li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+    expect(checks).toEqual([
+      'Venue No venue chosen yet. missing',
+      "Banner None, so the page falls back to the location's banner. missing",
+      'Luma No link, so the page has no RSVP button. missing',
+      'Social posts None queued for this event. none',
+    ]);
+
     // Past events are kept short until asked for.
-    expect(document.querySelectorAll('.rows li').length).toBe(6);
+    expect(document.querySelectorAll('.rows tbody tr').length).toBe(6);
     button('Show all 8 past events')!.click();
     flushSync();
-    expect(document.querySelectorAll('.rows li').length).toBe(8);
+    expect(document.querySelectorAll('.rows tbody tr').length).toBe(8);
 
     button('Plan next month')!.click();
     await settle();
@@ -100,6 +113,25 @@ describe('EventList', () => {
     expect(posts).toEqual(['/api/v1/admin/events/d/publish']);
     expect(document.querySelector('.next-title')?.textContent).toBe('Bar d');
     expect(notice.text).toMatch(/^Published\./);
+  });
+
+  it("shows the next event's social posts when the server has them", async () => {
+    social = [
+      { id: 'a', eventId: 'next', kind: 'announce', network: 'bluesky', body: '', state: 'sent', scheduledAt: null, sentAt: '2026-11-24T18:02:00-08:00', attempts: 1, length: 0, limit: 300, updatedAt: '' },
+      { id: 'r', eventId: 'next', kind: 'reminder', network: 'bluesky', body: '', state: 'scheduled', scheduledAt: '2026-12-08T10:00:00-08:00', attempts: 0, length: 0, limit: 300, updatedAt: '' },
+    ];
+    const full = { ...ev('next', 'published', '2026-12-08', true), banner: '/media/b?size=thumb', lumaUrl: 'https://luma.com/sfbeer',
+      venue: { id: 'v', name: 'Zam Zam', address: '1633 Haight St', yelp: '', map: '', photoId: null, events: 1 } };
+    await open([full]);
+    const checks = [...document.querySelectorAll('.checks li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+    expect(checks).toEqual([
+      'Venue Zam Zam ready',
+      'Address 1633 Haight St ready',
+      'Banner A photo leads the page. ready',
+      'Luma luma.com/sfbeer ready',
+      'Bluesky Announcement: sent Tue, Nov 24, 6:02 PM. Day-of reminder: sends Tue, Dec 8, 10:00 AM. scheduled',
+    ]);
+    expect(document.querySelector('.next')?.textContent).not.toContain('Still needs');
   });
 
   it('has an empty state, and a way to retry a failed load', async () => {
