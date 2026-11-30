@@ -82,6 +82,21 @@ func (h *harness) call(method, path string, body any, out any) int {
 	return w.Code
 }
 
+// problem makes a call that should be refused and returns the refusal.
+func (h *harness) problem(method, path string, body any) (int, struct{ Error, Field string }) {
+	h.t.Helper()
+	b, _ := json.Marshal(body)
+	r := httptest.NewRequest(method, path, bytes.NewReader(b))
+	r.Header.Set("X-Test-Organizer", "yes")
+	w := httptest.NewRecorder()
+	h.mux.ServeHTTP(w, r)
+	var p struct{ Error, Field string }
+	if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil {
+		h.t.Fatalf("%s %s: %v: %s", method, path, err, w.Body)
+	}
+	return w.Code, p
+}
+
 func (h *harness) publicTitles() []string {
 	h.t.Helper()
 	store := &chapters.Store{Pool: h.pool}
@@ -165,13 +180,32 @@ func TestEventLifecycle(t *testing.T) {
 		t.Fatalf("reinstate = %d %s", code, ev.Status)
 	}
 
-	// Duplicate: a draft four weeks later, same venue and time, no Luma link.
+	// Duplicate: a draft on next month's second Tuesday (12/8 is December's),
+	// same venue and time, no Luma link.
 	var dup admin.EventView
 	if code := h.call("POST", "/api/admin/events/"+ev.ID+"/duplicate", nil, &dup); code != 201 {
 		t.Fatalf("duplicate = %d", code)
 	}
-	if dup.Status != "draft" || dup.Date != "2027-01-05" || dup.Start != "21:00" || dup.Venue.Name != "Zam Zam" || dup.LumaURL != "" {
+	if dup.Status != "draft" || dup.Date != "2027-01-12" || dup.Start != "21:00" || dup.End != "01:00" || dup.Venue.Name != "Zam Zam" || dup.LumaURL != "" {
 		t.Errorf("duplicate %+v", dup)
+	}
+
+	// Only a draft can be deleted; a second copy made by mistake goes away.
+	if code := h.call("DELETE", "/api/admin/events/"+ev.ID, nil, nil); code != 409 {
+		t.Errorf("delete published = %d, want 409", code)
+	}
+	var stray admin.EventView
+	if code := h.call("POST", "/api/admin/events/"+ev.ID+"/duplicate", nil, &stray); code != 201 {
+		t.Fatalf("duplicate again = %d", code)
+	}
+	if code := h.call("DELETE", "/api/admin/events/"+stray.ID, nil, nil); code != 204 {
+		t.Errorf("delete draft = %d, want 204", code)
+	}
+	if code := h.call("GET", "/api/admin/events/"+stray.ID, nil, nil); code != 404 {
+		t.Errorf("deleted draft = %d, want 404", code)
+	}
+	if code := h.call("DELETE", "/api/admin/events/"+stray.ID, nil, nil); code != 404 {
+		t.Errorf("delete again = %d, want 404", code)
 	}
 
 	// Unpublish takes it off the site again.
@@ -192,7 +226,7 @@ func TestEventLifecycle(t *testing.T) {
 		rows.Scan(&a)
 		actions = append(actions, a)
 	}
-	want := "event.created event.publish event.updated event.cancel event.reinstate event.duplicated event.unpublish"
+	want := "event.created event.publish event.updated event.cancel event.reinstate event.duplicated event.duplicated event.deleted event.unpublish"
 	if got := strings.Join(actions, " "); got != want {
 		t.Errorf("audit = %q\nwant    %q", got, want)
 	}
@@ -216,9 +250,13 @@ func TestValidation(t *testing.T) {
 			"newVenue": map[string]any{"name": "X", "yelp": "http://yelp.com/x"}},
 		"unknown field": func() map[string]any { m := ok(); m["status"] = "published"; return m }(),
 	}
+	// Each refusal names the form field at fault, so the editor can point at it.
+	fields := map[string]string{"no venue": "venue", "bad date": "date", "too long": "end", "bad luma": "lumaUrl",
+		"unknown venue": "venue", "unknown image": "", "http yelp": "venue.yelp", "unknown field": ""}
 	for name, body := range cases {
-		if code := h.call("POST", "/api/admin/chapters/sf/events", body, nil); code != 400 {
-			t.Errorf("%s: %d, want 400", name, code)
+		code, problem := h.problem("POST", "/api/admin/chapters/sf/events", body)
+		if code != 400 || problem.Error == "" || problem.Field != fields[name] {
+			t.Errorf("%s: %d %+v, want 400 on field %q", name, code, problem, fields[name])
 		}
 	}
 	if code := h.call("POST", "/api/admin/events/not-a-uuid/publish", nil, nil); code != 404 {

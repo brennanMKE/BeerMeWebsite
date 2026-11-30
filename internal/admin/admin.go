@@ -49,6 +49,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 	h("GET /api/admin/chapters/{slug}/images", a.listImages)
 	h("GET /api/admin/events/{id}", a.getEvent)
 	h("PUT /api/admin/events/{id}", a.updateEvent)
+	h("DELETE /api/admin/events/{id}", a.deleteEvent)
 	h("POST /api/admin/events/{id}/{action}", a.eventAction)
 	h("PUT /api/admin/venues/{id}", a.updateVenue)
 }
@@ -57,20 +58,36 @@ func (a *API) Routes(mux *http.ServeMux) {
 type clientError struct {
 	status int
 	msg    string
+	// field names the form field at fault, so the editor can show the
+	// message beside it: "date", "end", "venue", "venue.name", "lumaUrl", ….
+	field string
 }
 
 func (e clientError) Error() string { return e.msg }
 
 func badRequest(format string, args ...any) error {
-	return clientError{http.StatusBadRequest, fmt.Sprintf(format, args...)}
+	return clientError{status: http.StatusBadRequest, msg: fmt.Sprintf(format, args...)}
 }
 
-var errNotFound = clientError{http.StatusNotFound, "not found"}
+// fieldError is a bad request about one field of the form.
+func fieldError(field, format string, args ...any) error {
+	return clientError{status: http.StatusBadRequest, msg: fmt.Sprintf(format, args...), field: field}
+}
+
+func conflict(format string, args ...any) error {
+	return clientError{status: http.StatusConflict, msg: fmt.Sprintf(format, args...)}
+}
+
+var errNotFound = clientError{status: http.StatusNotFound, msg: "not found"}
 
 func (a *API) fail(w http.ResponseWriter, err error) {
 	var ce clientError
 	if errors.As(err, &ce) {
-		writeJSON(w, ce.status, map[string]string{"error": ce.msg})
+		body := map[string]string{"error": ce.msg}
+		if ce.field != "" {
+			body["field"] = ce.field
+		}
+		writeJSON(w, ce.status, body)
 		return
 	}
 	if errors.Is(err, chapters.ErrNotFound) || errors.Is(err, pgx.ErrNoRows) {
@@ -338,12 +355,13 @@ func (v *VenueInput) clean() error {
 	v.Name, v.Address = strings.TrimSpace(v.Name), strings.TrimSpace(v.Address)
 	v.Yelp, v.Map = strings.TrimSpace(v.Yelp), strings.TrimSpace(v.Map)
 	if v.Name == "" {
-		return badRequest("The venue needs a name.")
+		return fieldError("venue.name", "The venue needs a name.")
 	}
-	for label, u := range map[string]string{"Yelp": v.Yelp, "Map": v.Map} {
-		if u != "" && !isHTTPS(u) {
-			return badRequest("The %s link must start with https://.", label)
-		}
+	if v.Yelp != "" && !isHTTPS(v.Yelp) {
+		return fieldError("venue.yelp", "The Yelp link must start with https://.")
+	}
+	if v.Map != "" && !isHTTPS(v.Map) {
+		return fieldError("venue.map", "The map link must start with https://.")
 	}
 	return nil
 }
@@ -369,17 +387,17 @@ var lumaRE = regexp.MustCompile(`^https://(luma\.com|lu\.ma)/\S+$`)
 func (in *EventInput) times(loc *time.Location) (time.Time, time.Time, error) {
 	s, err := time.ParseInLocation("2006-01-02 15:04", in.Date+" "+in.Start, loc)
 	if err != nil {
-		return time.Time{}, time.Time{}, badRequest("Give a date and a start time.")
+		return time.Time{}, time.Time{}, fieldError("date", "Give a date and a start time.")
 	}
 	e, err := time.ParseInLocation("2006-01-02 15:04", in.Date+" "+in.End, loc)
 	if err != nil {
-		return time.Time{}, time.Time{}, badRequest("Give an end time.")
+		return time.Time{}, time.Time{}, fieldError("end", "Give an end time.")
 	}
 	if !e.After(s) {
 		e = e.AddDate(0, 0, 1)
 	}
 	if e.Sub(s) > 12*time.Hour {
-		return time.Time{}, time.Time{}, badRequest("An event can last at most 12 hours.")
+		return time.Time{}, time.Time{}, fieldError("end", "An event can last at most 12 hours.")
 	}
 	return s, e, nil
 }
@@ -387,17 +405,17 @@ func (in *EventInput) times(loc *time.Location) (time.Time, time.Time, error) {
 func (in *EventInput) clean() error {
 	in.Title, in.Notes, in.LumaURL = strings.TrimSpace(in.Title), strings.TrimSpace(in.Notes), strings.TrimSpace(in.LumaURL)
 	if in.LumaURL != "" && !lumaRE.MatchString(in.LumaURL) {
-		return badRequest("The Luma link must look like https://luma.com/… or https://lu.ma/….")
+		return fieldError("lumaUrl", "The Luma link must look like https://luma.com/… or https://lu.ma/….")
 	}
 	if len(in.Notes) > 2000 {
-		return badRequest("Notes can be at most 2,000 characters.")
+		return fieldError("notes", "Notes can be at most 2,000 characters.")
 	}
 	if in.NewVenue != nil {
 		if err := in.NewVenue.clean(); err != nil {
 			return err
 		}
 	} else if !isUUID(in.VenueID) {
-		return badRequest("Choose a venue, or add a new one.")
+		return fieldError("venue", "Choose a venue, or add a new one.")
 	}
 	if in.Title == "" && in.NewVenue != nil {
 		in.Title = in.NewVenue.Name
@@ -432,7 +450,7 @@ func resolveVenue(ctx context.Context, tx pgx.Tx, chapterID string, in *EventInp
 	var name string
 	err := tx.QueryRow(ctx, `SELECT name FROM venues WHERE id = $1 AND chapter_id = $2`, in.VenueID, chapterID).Scan(&name)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", badRequest("That venue does not exist.")
+		return "", "", fieldError("venue", "That venue does not exist.")
 	}
 	return in.VenueID, name, err
 }
@@ -587,7 +605,7 @@ func (a *API) eventAction(w http.ResponseWriter, r *http.Request) error {
 			allowed = allowed || e.Status == f
 		}
 		if !allowed {
-			return clientError{http.StatusConflict, fmt.Sprintf("A %s event can't be %s.", e.Status, pastTense(action))}
+			return conflict("A %s event can't be %s.", e.Status, pastTense(action))
 		}
 		if _, err := tx.Exec(r.Context(), `UPDATE events SET `+t.sql+`, sequence = sequence + 1, updated_at = now() WHERE id = $1`, id); err != nil {
 			return err
@@ -614,20 +632,23 @@ func pastTense(action string) string {
 	return action
 }
 
-// duplicate copies an event as a draft four weeks later: the usual next
-// month is the same weekday at the same time, often at a new bar.
+// duplicate copies an event as a draft a month later: the same weekday in
+// the same week of the next month, at the same time of day, with no Luma
+// link (that belongs to one night). The bar usually changes, so the editor
+// opens on the copy.
 func (a *API) duplicate(w http.ResponseWriter, r *http.Request, id string) error {
 	var newID string
 	err := pgx.BeginFunc(r.Context(), a.Pool, func(tx pgx.Tx) error {
-		_, e, err := a.loadEvent(r.Context(), tx, id)
+		c, e, err := a.loadEvent(r.Context(), tx, id)
 		if err != nil {
 			return err
 		}
+		starts := nextMonthSameWeekday(e.StartsAt.In(c.Loc()))
+		ends := starts.Add(e.EndsAt.Sub(e.StartsAt))
 		if err := tx.QueryRow(r.Context(), `INSERT INTO events (chapter_id, venue_id, title, starts_at, ends_at,
 				status, banner_asset, photo_asset, notes, luma_url)
-			SELECT chapter_id, venue_id, title, starts_at + interval '28 days', ends_at + interval '28 days',
-				'draft', banner_asset, photo_asset, notes, ''
-			FROM events WHERE id = $1 RETURNING id`, id).Scan(&newID); err != nil {
+			SELECT chapter_id, venue_id, title, $2, $3, 'draft', banner_asset, photo_asset, notes, ''
+			FROM events WHERE id = $1 RETURNING id`, id, starts, ends).Scan(&newID); err != nil {
 			return err
 		}
 		return audit(r.Context(), tx, "event.duplicated", "event:"+newID, map[string]any{"from": id, "title": e.Title})
@@ -640,6 +661,46 @@ func (a *API) duplicate(w http.ResponseWriter, r *http.Request, id string) error
 		return err
 	}
 	writeJSON(w, http.StatusCreated, a.view(c, e, time.Now()))
+	return nil
+}
+
+// nextMonthSameWeekday moves t to the next month, keeping its weekday, its
+// week of the month and its time of day: the second Tuesday at 6PM stays
+// the second Tuesday at 6PM, across daylight-saving changes too. A fifth
+// weekday the next month lacks becomes that month's last.
+func nextMonthSameWeekday(t time.Time) time.Time {
+	week := (t.Day() - 1) / 7
+	first := time.Date(t.Year(), t.Month()+1, 1, 0, 0, 0, 0, t.Location())
+	day := 1 + (int(t.Weekday())-int(first.Weekday())+7)%7 + 7*week
+	if day > first.AddDate(0, 1, -1).Day() {
+		day -= 7
+	}
+	return time.Date(first.Year(), first.Month(), day, t.Hour(), t.Minute(), t.Second(), 0, t.Location())
+}
+
+// deleteEvent removes a draft. Anything that is or was announced is
+// unpublished or cancelled instead, so calendars hear about it.
+func (a *API) deleteEvent(w http.ResponseWriter, r *http.Request) error {
+	id := r.PathValue("id")
+	err := pgx.BeginFunc(r.Context(), a.Pool, func(tx pgx.Tx) error {
+		_, e, err := a.loadEvent(r.Context(), tx, id)
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(r.Context(), `DELETE FROM events WHERE id = $1 AND status = 'draft'`, id)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return conflict("Only a draft can be deleted. Unpublish or cancel this event instead.")
+		}
+		return audit(r.Context(), tx, "event.deleted", "event:"+id, map[string]any{"title": e.Title, "starts_at": e.StartsAt})
+	})
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 
@@ -672,7 +733,7 @@ func (a *API) updateVenue(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		var pe interface{ SQLState() string }
 		if errors.As(err, &pe) && pe.SQLState() == "23505" {
-			return clientError{http.StatusConflict, "Another venue already has that name and address."}
+			return clientError{status: http.StatusConflict, msg: "Another venue already has that name and address.", field: "venue.name"}
 		}
 		return err
 	}
