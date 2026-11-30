@@ -9,7 +9,7 @@ REST route, with the same error envelope.
 |---|---|---|
 | For | anyone's agent | organizers' agents |
 | Key | none | an API key, `Authorization: Bearer bm_…` |
-| Tools | 7, read-only | up to 22, filtered by the key's scopes |
+| Tools | 7, read-only | up to 29, filtered by the key's scopes |
 | Rate limit | 120 a minute per IP, shared with the public REST API | 300 a minute per key, shared with `/api/v1/admin/` |
 
 ## Public server
@@ -114,11 +114,24 @@ cannot call, a tool outside its scopes.
 | `create_image_upload` | `images:write` | see Images |
 | `list_organizers`, `invite_organizer` | `organizers:admin` | admin organizers only |
 | `remove_organizer` | `organizers:admin` | **DESTRUCTIVE** |
+| `list_social_posts`, `get_social_post` | `social:read` | an event's Bluesky and Mastodon posts ([social-posts.md](social-posts.md)) |
+| `get_social_status` | `social:read` | connected accounts (never credentials), templates, paused, dry run |
+| `update_social_post` | `social:write` | an unsent post's text or time |
+| `send_social_post` | `social:write` | **PUBLIC**: posts within seconds |
+| `skip_social_post` | `social:write` | |
+| `set_social_paused` | `social:write` | pause all posting; resuming needs an admin organizer |
 | `list_audit_log` | `audit:read` | |
 
-Not tools: `upload_image` (a multipart file upload; see Images), and
+Not tools: `upload_image` (a multipart file upload; see Images);
 `list_api_keys`, `create_api_key`, `revoke_api_key` (the browser session only,
-so a key can never make or revoke keys).
+so a key can never make or revoke keys); and `save_social_connection`,
+`test_social_connection`, `delete_social_connection`, `update_social_settings`
+(an admin's browser session only, so a key never handles a Bluesky app
+password or a Mastodon token).
+
+`publish_event` also queues the event's social posts: an announcement after
+the chapter's grace period (2 minutes by default) and a reminder at 10:00 on
+the day. Unpublishing within the grace period means nothing is posted.
 
 A description that starts with **PUBLIC** changes what the public sees at
 once (the site, the feeds, subscribed calendars); one that starts with
@@ -147,7 +160,7 @@ run commands can't upload; use `/admin` or `upload_image` over REST.
 
 - **Few tools, one line each.** The longer rules live in the `guide` tool:
   `overview`, `publishing` (feeds and calendars), `duplicate`, `times`,
-  `images`, `feeds`, `keys`, `errors`. The server's instructions point there.
+  `images`, `feeds`, `social`, `keys`, `errors`. The server's instructions point there.
 - **No output schemas.** Results are compact JSON text.
 - **Compact lists.** Event lists give `id`, `title`, `status`, date and time and
   `venueName` unless `detail: true`; `get_*` tools give everything.
@@ -157,18 +170,18 @@ run commands can't upload; use `/admin` or `upload_image` over REST.
   An unknown argument names the ones the tool takes; a wrong id names the list
   tool that gives ids; a refused action says why.
 
-`tools/list` sizes, measured on 2026-11-29 (compact JSON of the result;
+`tools/list` sizes, measured on 2026-11-29 after social posting (compact JSON of the result;
 tokens estimated at 3.6 bytes each):
 
 | Server and key | Tools | Bytes | ≈ Tokens |
 |---|---|---|---|
-| `/mcp` | 7 | 2,450 | 680 |
-| `/admin/mcp`, read-only preset | 8 | 3,114 | 870 |
-| `/admin/mcp`, `events:write` only | 13 | 6,751 | 1,880 |
-| `/admin/mcp`, all (admin organizer) | 22 | 10,430 | 2,900 |
+| `/mcp` | 7 | 2,472 | 690 |
+| `/admin/mcp`, read-only preset | 11 | 3,991 | 1,110 |
+| `/admin/mcp`, `events:write` only | 13 | 6,779 | 1,880 |
+| `/admin/mcp`, all (admin organizer) | 29 | 12,798 | 3,550 |
 
 `TestMCP` fails if the public list passes 3,000 bytes or the full admin list
-11,500. Run `MCP_TOOLS_DUMP=<dir> go test ./internal/operations -run TestMCP`
+13,000 (11,500 before the seven social tools). Run `MCP_TOOLS_DUMP=<dir> go test ./internal/operations -run TestMCP`
 to write each list to a file.
 
 ## Examples

@@ -18,9 +18,19 @@ The server reads its environment, after filling unset variables from `.env` in t
 | `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET` | | This site's client at the provider (`www-beerbeerbeer`). Required with `PORTIKO_ISSUER`. |
 | `ADMIN_EMAIL` | | The first admin: the first sign-in with this verified email becomes an admin organizer. Others join by invitation. |
 
+| `ENCRYPTION_KEY` | | 32 bytes as 64 hex characters (`openssl rand -hex 32`). Seals the saved Bluesky app passwords and Mastodon tokens (AES-256-GCM). Unset turns social connections off; Settings says so and the rest of the site works. Any other value refuses to start. |
+| `SOCIAL_DRY_RUN` | off | `1`: the worker logs and records each post as if sent (`dryRun` on the post) and calls no network. Staging (next.beerbeerbeer.me) runs with it. |
+| `SOCIAL_PAUSED` | off | `1`: nothing is sent. Overrides the pause switch in Settings, which can't resume over it. |
+
 Sign-in sessions live in the `rp_sessions` table, sealed with a key derived from `COOKIE_KEY`; changing `COOKIE_KEY` signs everyone out.
 
-Later milestones add the social, ShortLinks and Luma variables listed in PRD §8.
+`ENCRYPTION_KEY` is separate from `COOKIE_KEY` on purpose. Losing or changing
+it makes the saved social credentials unreadable: Settings then says the
+connection test can't open them, and an admin pastes them again. Keep it in
+the vault as `beer_me.prod.photon.beerme.encryption_key`. See
+[social-posts.md](social-posts.md).
+
+Later milestones add the ShortLinks and Luma variables listed in PRD §8.
 
 ## API and MCP
 

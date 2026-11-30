@@ -81,6 +81,8 @@ Organizers make, list and revoke **their own** keys at **`/admin/keys`**.
 | `venues:write` | add and edit venues (includes `venues:read`) |
 | `images:read` | list images |
 | `images:write` | upload images (includes `images:read`) |
+| `social:read` | read an event's social posts and a chapter's social status; never credentials |
+| `social:write` | edit, send now and skip social posts; pause posting (includes `social:read`). Resuming also needs an admin organizer |
 | `audit:read` | read the audit log |
 | `organizers:admin` | list, invite and remove organizers. Only an admin organizer can hold it, and it stops working if they stop being an admin |
 
@@ -164,8 +166,16 @@ Admin:
 | `list_organizers` | `GET /api/v1/admin/organizers` | `organizers:admin` |
 | `invite_organizer` | `POST /api/v1/admin/organizers` | `organizers:admin` |
 | `remove_organizer` | `DELETE /api/v1/admin/organizers/{id}` | `organizers:admin` |
+| `list_social_posts` | `GET /api/v1/admin/events/{id}/social-posts` | `social:read` |
+| `get_social_post` | `GET /api/v1/admin/social-posts/{id}` | `social:read` |
+| `update_social_post` | `PATCH /api/v1/admin/social-posts/{id}`: `body`, `scheduledAt` | `social:write` |
+| `send_social_post`, `skip_social_post` | `POST /api/v1/admin/social-posts/{id}/send` (`/skip`) | `social:write` |
+| `get_social_status` | `GET /api/v1/admin/chapters/{slug}/social`: accounts (no credentials), templates, paused, dry run | `social:read` |
+| `set_social_paused` | `POST /api/v1/admin/social/paused` `{"paused": true}` | `social:write` (resume: admins) |
 | `list_audit_log` | `GET /api/v1/admin/audit?detail=&limit=&cursor=` | `audit:read` |
 | `list_api_keys`, `create_api_key`, `revoke_api_key` | `GET`/`POST /api/v1/admin/keys`, `DELETE /api/v1/admin/keys/{id}` | browser session only |
+| `save_social_connection`, `test_social_connection`, `delete_social_connection` | `POST /api/v1/admin/chapters/{slug}/social/{network}` (`/test`), `DELETE` the same | browser session only, admins |
+| `update_social_settings` | `PATCH /api/v1/admin/chapters/{slug}/social`: templates, hashtags, grace period, reminder time | browser session only, admins |
 
 Not an operation: `POST /api/v1/admin/uploads/{id}`, the upload ticket's
 target (below). The OpenAPI document lists it too.
@@ -192,6 +202,11 @@ why).
 - **Images:** JPEG, PNG, GIF or WebP, at most 15 MB, alt text required. Each
   is served at three sizes, re-encoded with location and other metadata
   stripped. The server never fetches an image from a URL.
+- **Social posts** ([social-posts.md](social-posts.md)): publishing writes
+  the posts; `send_social_post` posts publicly within seconds. A post is
+  never sent twice, and an edit after it went marks it `stale` rather than
+  reposting. Credentials are saved only from an admin's browser session and
+  never come back from any operation.
 - **Organizers:** an invitation is claimed by the first sign-in with that
   verified email at accounts.beerbeerbeer.me. Removing someone who never
   signed in deletes the invitation; anyone else is disabled, which signs them

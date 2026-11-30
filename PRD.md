@@ -118,7 +118,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 
 - **One operation registry** (`internal/apiv1`, operations in `internal/operations`) drives the REST API at `/api/v1`, its OpenAPI 3.1 document at `/api/v1/openapi.json`, and two MCP servers. REST and MCP share validation, code and one error envelope. The admin SPA calls the same operations with its browser session.
 - **Public, read-only** (`/api/v1/…`, MCP at `/mcp`): chapters, events, the next event, venues, feed links, a `guide`. No key, CORS `*`, per-IP rate limit, cacheable. Never drafts or organizer data.
-- **Admin** (`/api/v1/admin/…`, MCP at `/admin/mcp`): every admin feature (events, venues, images, organizers, audit log). An API key (`bm_…`, SHA-256 at rest, scopes, 90-day default expiry, revocable, tied to an organizer) or the browser session with the same-origin check. Keys are managed only from the session. The MCP tool list follows the key's scopes.
+- **Admin** (`/api/v1/admin/…`, MCP at `/admin/mcp`): every admin feature (events, venues, images, social posts, organizers, audit log; social credentials and settings are session only). An API key (`bm_…`, SHA-256 at rest, scopes, 90-day default expiry, revocable, tied to an organizer) or the browser session with the same-origin check. Keys are managed only from the session. The MCP tool list follows the key's scopes.
 - **Images over MCP**: a single-use upload ticket and a `curl` command; the server never fetches a URL.
 
 ### 5.3 Authentication (Portiko at accounts.beerbeerbeer.me)
@@ -148,6 +148,8 @@ Reference: OpenCircuitSF's `internal/bluesky`, `internal/mastodon`, `internal/ou
 - **Hashtags** on the last line, lowercase, at most two (`#sanfrancisco #swiftlang` as defaults; configurable per chapter).
 - **Kill switch**: a server setting that pauses all sending, and a dry-run mode for development that logs instead of posting.
 - Record the remote post URL on the event, and show it in admin.
+
+**Built 2026-11-29** (details: `docs/social-posts.md`). Credentials are sealed per chapter with AES-256-GCM under `ENCRYPTION_KEY` (chapter id and network as associated data), write-only, and changed only from an admin's browser session in Settings (`/admin/settings`); without the key, connections are off and the site still works. Publishing writes an announce post per connected network after a grace period (default 2 minutes) and a reminder at 10:00 local on the day; cancelling after the announcement writes a cancelled post, before it just drops pending posts; unpublishing drops pending posts; an edit rewrites unsent, unedited posts and marks sent or hand-edited ones stale. Templates use `{title}`, `{venue}`, `{date}`, `{time}`, `{address}`, `{url}`, `{hashtags}`; `{url}` is the event's anchor on the site until ShortLinks (§5.6) adds `{short_url}`. The event photo (else the banner) is attached with its alt text; on Bluesky that is an image embed, with a link card only when there is no picture. The pause switch is `server_settings.social_paused`, plus `SOCIAL_PAUSED`; `SOCIAL_DRY_RUN` records without sending. On the API and admin MCP: `social:read` and `social:write` (§5.8).
 
 ### 5.5 Images (Poikile)
 
@@ -229,7 +231,9 @@ internal/chapters/   chapters, venues, events (domain + store)
 internal/feeds/      ical, rss, atom, fragment, events.json
 internal/auth/       relying party, organizers, invites, middleware
 internal/assets/     Poikile wiring and resolver
-internal/social/     bluesky, mastodon, outbox worker, templates
+internal/social/     connections (sealed), templates, post lifecycle, outbox worker
+internal/bluesky/    Bluesky client (adapted from OpenCircuitSF)
+internal/mastodon/   Mastodon client (adapted from OpenCircuitSF)
 internal/shortlinks/ ShortLinks client (adapted from OpenCircuitSF)
 internal/luma/       Luma calendar check (adapted from OpenCircuitSF)
 internal/api/        JSON API for the SPA
@@ -273,7 +277,7 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 
 ## 8. Configuration (environment)
 
-`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials), `PORT` (from the host's port registry; `LISTEN_ADDR` overrides), `PORTIKO_ISSUER`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`, `ADMIN_EMAIL`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN`, `SOCIAL_PAUSED`, `SHORTLINKS_URL`, `SHORTLINKS_TOKEN`, `LUMA_API_KEY` (later). The API and MCP servers need no variables: API keys are made at `/admin/keys` and stored hashed in the database. Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file. Production secrets live in the Homelab vault as `beer_me.prod.photon.beerme.<key>` and are rendered into `/etc/beerme/config.env`.
+`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials: 32 bytes as 64 hex characters, `openssl rand -hex 32`; unset turns social connections off), `PORT` (from the host's port registry; `LISTEN_ADDR` overrides), `PORTIKO_ISSUER`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`, `ADMIN_EMAIL`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN` (`1`: record posts, send nothing; staging runs with it), `SOCIAL_PAUSED` (`1`: send nothing), `SHORTLINKS_URL`, `SHORTLINKS_TOKEN`, `LUMA_API_KEY` (later). The API and MCP servers need no variables: API keys are made at `/admin/keys` and stored hashed in the database. Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file. Production secrets live in the Homelab vault as `beer_me.prod.photon.beerme.<key>` and are rendered into `/etc/beerme/config.env`.
 
 ## 9. Quality bar
 
