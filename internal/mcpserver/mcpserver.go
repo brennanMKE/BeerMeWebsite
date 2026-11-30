@@ -26,6 +26,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -162,13 +163,29 @@ func scopeKey(p *auth.Principal) string {
 // and hints. No output schema: results are compact JSON text.
 func Tool(op apiv1.Operation) *mcp.Tool {
 	read := op.Method == http.MethodGet
-	destructive := op.Destructive
-	return &mcp.Tool{
-		Name:        op.Name,
-		Description: op.Describe(),
-		InputSchema: op.InputSchema(),
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: read, DestructiveHint: &destructive, IdempotentHint: read},
+	in := op.InputSchema()
+	open(in)
+	hints := &mcp.ToolAnnotations{ReadOnlyHint: read, IdempotentHint: read}
+	if !read {
+		// destructiveHint means something only on a tool that writes.
+		destructive := op.Destructive
+		hints.DestructiveHint = &destructive
 	}
+	return &mcp.Tool{Name: op.Name, Description: op.Describe(), InputSchema: in, Annotations: hints}
+}
+
+// open drops "additionalProperties": false from a tool's schema to keep
+// tools/list small. Unknown arguments are still refused: Decode rejects
+// them with a message that lists the ones the tool takes.
+func open(s *jsonschema.Schema) {
+	if s == nil {
+		return
+	}
+	s.AdditionalProperties = nil
+	for _, p := range s.Properties {
+		open(p)
+	}
+	open(s.Items)
 }
 
 // handler runs op for one tools/call. Failures are tool errors whose text

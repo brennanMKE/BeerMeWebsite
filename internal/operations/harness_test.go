@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -233,6 +236,10 @@ func (h *harness) tools(path, key string) ([]string, int) {
 		names = append(names, tl.(map[string]any)["name"].(string))
 	}
 	b, _ := json.Marshal(out["result"])
+	// MCP_TOOLS_DUMP=dir writes each list there, to read or measure.
+	if dir := os.Getenv("MCP_TOOLS_DUMP"); dir != "" {
+		os.WriteFile(filepath.Join(dir, strings.Trim(strings.ReplaceAll(path, "/", "-"), "-")+"-"+strconv.Itoa(len(names))+".json"), r.Body, 0o644)
+	}
 	return names, len(b)
 }
 

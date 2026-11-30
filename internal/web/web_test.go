@@ -16,7 +16,9 @@ import (
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
+	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
 	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
+	"github.com/brennanMKE/BeerMeWebsite/internal/config"
 	"github.com/brennanMKE/BeerMeWebsite/internal/legacy"
 	"github.com/brennanMKE/BeerMeWebsite/internal/testdb"
 )
@@ -44,6 +46,46 @@ func site(t *testing.T) http.Handler {
 	s := &Server{Site: &api.Site{Store: store, BaseURL: base, Now: func() time.Time { return now }},
 		Assets: as, Dist: shell, BaseURL: base, Log: log}
 	return s.Handler()
+}
+
+// TestAPIRoutes mounts /api/v1, /mcp and /admin/mcp beside every page and
+// feed route (Go's mux panics on a conflicting pattern) and checks each
+// request reaches the right handler.
+func TestAPIRoutes(t *testing.T) {
+	pool := testdb.New(t)
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	store := &chapters.Store{Pool: pool}
+	as := &assets.Service{Provider: memory.New(), Template: bucket.Baseline(base), Prefix: "beerme-test-",
+		Images: assets.ImageConfig(), Cache: assets.NewCache(), Chapters: store, Pool: pool}
+	if err := legacy.Import(context.Background(), pool, as, "testdata/old", log); err != nil {
+		t.Fatal(err)
+	}
+	stub := func(name string) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, name) })
+	}
+	s := &Server{Site: &api.Site{Store: store, BaseURL: base, Now: time.Now}, Assets: as, Dist: fstest.MapFS{},
+		BaseURL: base, Log: log, Auth: auth.New(&config.Config{BaseURL: base, CookieKey: strings.Repeat("k", 64)}, pool, log),
+		API: stub("api"), PublicMCP: stub("mcp"), AdminMCP: stub("admin-mcp")}
+	h := s.Handler()
+	for _, tc := range []struct{ method, path, want string }{
+		{"GET", "/api/v1/chapters/sf/events", "api"},
+		{"POST", "/api/v1/admin/chapters/sf/events", "api"},
+		{"PATCH", "/api/v1/admin/events/x", "api"},
+		{"OPTIONS", "/api/v1/chapters", "api"},
+		{"POST", "/mcp", "mcp"},
+		{"GET", "/mcp", "mcp"},
+		{"POST", "/admin/mcp", "admin-mcp"},
+		{"GET", "/sf/ical", "BEGIN:VCALENDAR"},
+		{"GET", "/admin/keys", "<html"},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, nil)
+		r.Host = "www.beerbeerbeer.me"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("%s %s = %d %.80q, want %q", tc.method, tc.path, w.Code, w.Body.String(), tc.want)
+		}
+	}
 }
 
 func fetch(t *testing.T, h http.Handler, host, path string) *http.Response {

@@ -132,7 +132,7 @@ func BuildOpenAPI(reg *Registry, baseURL string, extra []Route) ([]byte, error) 
 			for _, f := range op.fields {
 				if f.source != fromBody {
 					delete(body.Properties, f.jsonName)
-					body.Required = slices.DeleteFunc(body.Required, func(n string) bool { return n == f.jsonName })
+					body.Required = slices.DeleteFunc(slices.Clone(body.Required), func(n string) bool { return n == f.jsonName })
 				}
 			}
 			entry["requestBody"] = map[string]any{"required": true, "content": map[string]any{

@@ -54,6 +54,10 @@ func TestMCP(t *testing.T) {
 	ev, evSize := h.tools("/admin/mcp", eventsOnly)
 	t.Logf("admin tools/list: read-only %d tools %d bytes; all %d tools %d bytes; events:write %d tools %d bytes",
 		len(ro), roSize, len(every), allSize, len(ev), evSize)
+	// tools/list is sent to the model on every connection: keep it small.
+	if size > 3000 || allSize > 11500 {
+		t.Errorf("tools/list grew: public %d bytes, admin %d bytes", size, allSize)
+	}
 	for _, n := range ro {
 		if op, _ := h.reg.Lookup(n); op.Method != http.MethodGet {
 			t.Errorf("a read-only key sees %s", n)
