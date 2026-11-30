@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"net/url"
 	"os"
 	"testing"
 
@@ -24,8 +25,14 @@ func URL() string {
 }
 
 // New creates a fresh database, migrates it, and drops it after the test.
-// It skips the test when no server is reachable, unless CI is set.
 func New(t *testing.T) *pgxpool.Pool {
+	pool, _ := NewWithURL(t)
+	return pool
+}
+
+// NewWithURL is New, also returning the database's connection string.
+// It skips the test when no server is reachable, unless CI is set.
+func NewWithURL(t *testing.T) (*pgxpool.Pool, string) {
 	t.Helper()
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, URL())
@@ -58,5 +65,10 @@ func New(t *testing.T) *pgxpool.Pool {
 	if err := db.Migrate(ctx, pool, nil); err != nil {
 		t.Fatal(err)
 	}
-	return pool
+	u, err := url.Parse(URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	return pool, u.String()
 }

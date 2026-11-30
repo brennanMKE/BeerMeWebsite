@@ -26,7 +26,17 @@ type Config struct {
 	S3SecretKey  string
 	AWSProfile   string
 	BucketPrefix string
+
+	// Organizer sign-in through the Portiko provider (PRD §5.3). With
+	// PORTIKO_ISSUER unset, sign-in is off and /admin says so.
+	PortikoIssuer       string // https://accounts.beerbeerbeer.me
+	PortikoClientID     string
+	PortikoClientSecret string
+	AdminEmail          string // the first admin; matched against the verified email
 }
+
+// SignInEnabled reports whether organizer sign-in is configured.
+func (c *Config) SignInEnabled() bool { return c.PortikoIssuer != "" }
 
 // Host is the host of BaseURL, e.g. www.beerbeerbeer.me.
 func (c *Config) Host() string {
@@ -54,6 +64,11 @@ func Load(envFile string) (*Config, error) {
 		S3SecretKey:  os.Getenv("S3_SECRET_KEY"),
 		AWSProfile:   os.Getenv("AWS_PROFILE"),
 		BucketPrefix: get("BUCKET_PREFIX", "beerme-dev-"),
+
+		PortikoIssuer:       strings.TrimRight(os.Getenv("PORTIKO_ISSUER"), "/"),
+		PortikoClientID:     os.Getenv("PORTIKO_CLIENT_ID"),
+		PortikoClientSecret: os.Getenv("PORTIKO_CLIENT_SECRET"),
+		AdminEmail:          strings.ToLower(strings.TrimSpace(os.Getenv("ADMIN_EMAIL"))),
 	}
 	var errs []error
 	if c.DatabaseURL == "" {
@@ -64,6 +79,18 @@ func Load(envFile string) (*Config, error) {
 	}
 	if len(c.CookieKey) < 32 {
 		errs = append(errs, errors.New("COOKIE_KEY must be at least 32 characters (openssl rand -hex 32)"))
+	}
+	if c.PortikoIssuer != "" {
+		if u, err := url.Parse(c.PortikoIssuer); err != nil || u.Host == "" ||
+			(u.Scheme != "https" && !(u.Scheme == "http" && strings.HasPrefix(u.Host, "localhost"))) {
+			errs = append(errs, fmt.Errorf("PORTIKO_ISSUER %q must be an https URL", c.PortikoIssuer))
+		}
+		if c.PortikoClientID == "" {
+			errs = append(errs, errors.New("PORTIKO_CLIENT_ID is required with PORTIKO_ISSUER"))
+		}
+		if len(c.PortikoClientSecret) < 16 {
+			errs = append(errs, errors.New("PORTIKO_CLIENT_SECRET (16+ characters) is required with PORTIKO_ISSUER"))
+		}
 	}
 	return c, errors.Join(errs...)
 }

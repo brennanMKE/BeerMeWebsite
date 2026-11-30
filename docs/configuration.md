@@ -14,8 +14,13 @@ The server reads its environment, after filling unset variables from `.env` in t
 | `S3_REGION` | `us-west-2` | AWS region for the buckets. |
 | `AWS_PROFILE` | | Shared-config profile; otherwise the default credential chain (the EC2 instance role). |
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | | An S3-compatible server such as a local MinIO. |
+| `PORTIKO_ISSUER` | | The sign-in provider, `https://accounts.beerbeerbeer.me`. Unset turns organizer sign-in off (`/admin` says so). |
+| `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET` | | This site's client at the provider (`www-beerbeerbeer`). Required with `PORTIKO_ISSUER`. |
+| `ADMIN_EMAIL` | | The first admin: the first sign-in with this verified email becomes an admin organizer. Others join by invitation. |
 
-Later milestones add the Portiko, social, ShortLinks and Luma variables listed in PRD §8.
+Sign-in sessions live in the `rp_sessions` table, sealed with a key derived from `COOKIE_KEY`; changing `COOKIE_KEY` signs everyone out.
+
+Later milestones add the social, ShortLinks and Luma variables listed in PRD §8.
 
 ## Commands
 

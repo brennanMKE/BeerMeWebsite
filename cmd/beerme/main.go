@@ -27,6 +27,7 @@ import (
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
+	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
 	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/config"
 	"github.com/brennanMKE/BeerMeWebsite/internal/db"
@@ -89,7 +90,10 @@ func run(log *slog.Logger, args []string) error {
 		return err
 	}
 	site := &api.Site{Store: store, BaseURL: cfg.BaseURL, Now: time.Now}
-	srv := &web.Server{Site: site, Assets: as, Dist: dist, BaseURL: cfg.BaseURL, Log: log}
+	signIn := auth.New(cfg, pool, log)
+	signIn.Start(ctx)
+	srv := &web.Server{Site: site, Assets: as, Dist: dist, BaseURL: cfg.BaseURL, Log: log,
+		Auth: signIn, Issuer: cfg.PortikoIssuer}
 	hs := &http.Server{Addr: cfg.ListenAddr, Handler: srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {

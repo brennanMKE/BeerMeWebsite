@@ -19,6 +19,11 @@ export function slugFromPath(path: string): string | null {
 }
 
 export async function fetchData(path: string): Promise<PageData> {
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    const res = await fetch('/api/me');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return { view: 'admin', me: await res.json() };
+  }
   const slug = slugFromPath(path);
   const res = await fetch(slug ? `/api/chapters/${slug}` : '/api/chapters');
   if (res.status === 404) return { view: 'notfound' };

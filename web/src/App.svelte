@@ -21,6 +21,10 @@
   <Home home={data.home} />
 {:else if data?.view === 'chapter'}
   <ChapterView page={data.page} />
+{:else if data?.view === 'admin'}
+  {#await import('./views/Admin.svelte') then Admin}
+    <Admin.default me={data.me} />
+  {/await}
 {:else if data?.view === 'notfound'}
   <NotFound />
 {:else if failed}

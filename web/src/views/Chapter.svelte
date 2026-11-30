@@ -59,6 +59,7 @@
   <h2>Past Events</h2>
   <EventList events={page.past} />
 </main>
+<footer class="footer"><a href="/admin">Organizers</a></footer>
 
 <style>
   .banner {
@@ -100,6 +101,13 @@
   .feed-icons img {
     width: 40px;
     height: 40px;
+  }
+  .footer {
+    margin: 0 auto 30px;
+    font-size: 13px;
+  }
+  .footer a {
+    color: #888;
   }
   .tba {
     color: #666;

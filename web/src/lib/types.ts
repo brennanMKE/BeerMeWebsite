@@ -66,7 +66,27 @@ export interface Home {
   chapters: Tile[];
 }
 
+// Mirrors internal/auth.MeView.
+export interface Organizer {
+  id: string;
+  email: string;
+  displayName: string;
+  isAdmin: boolean;
+}
+
+export interface Me {
+  signInEnabled: boolean;
+  signInReady: boolean;
+  signedIn: boolean;
+  email?: string;
+  name?: string;
+  avatar?: string;
+  organizer: Organizer | null;
+  accountsUrl?: string;
+}
+
 export type PageData =
   | { view: 'home'; home: Home }
   | { view: 'chapter'; page: ChapterPage }
+  | { view: 'admin'; me: Me }
   | { view: 'notfound' };

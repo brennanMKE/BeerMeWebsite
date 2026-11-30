@@ -18,6 +18,7 @@ import (
 
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
+	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
 	"github.com/brennanMKE/BeerMeWebsite/internal/chapters"
 	"github.com/brennanMKE/BeerMeWebsite/internal/feeds"
 )
@@ -29,6 +30,8 @@ type Server struct {
 	Dist    fs.FS // the built SPA (web/dist)
 	BaseURL string
 	Log     *slog.Logger
+	Auth    *auth.Auth // organizer sign-in; nil disables /admin and /auth
+	Issuer  string     // the sign-in provider's origin, allowed as a form target
 }
 
 // Handler builds the routes, wrapped in the host router and headers.
@@ -42,6 +45,11 @@ func (s *Server) Handler() http.Handler {
 		io.WriteString(w, "ok\n")
 	})
 	s.Site.Routes(mux, s.Log)
+	if s.Auth != nil {
+		s.Auth.Routes(mux)
+		mux.Handle("GET /admin", s.Auth.Require(http.HandlerFunc(s.admin)))
+		mux.Handle("GET /admin/{$}", s.Auth.Require(http.HandlerFunc(s.admin)))
+	}
 	mux.Handle("GET /media/{id}", s.Assets.Handler())
 	mux.HandleFunc("GET /assets/{file}", s.static)
 	mux.HandleFunc("GET /images/{file}", s.static)
@@ -52,7 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{slug}/{file}", s.chapterFile)
 	mux.HandleFunc("GET /{slug}/events/{file}", s.eventICS)
 	mux.HandleFunc("/", s.notFound)
-	return s.hosts(headers(mux))
+	return s.hosts(s.headers(mux))
 }
 
 // hosts answers chapter subdomains (sf.beerbeerbeer.me): the atproto DID
@@ -92,12 +100,20 @@ func hostOf(u string) string {
 	return strings.ToLower(h)
 }
 
-// csp allows only the site's own scripts, styles and images.
-const csp = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " +
-	"connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; " +
-	"frame-ancestors 'none'; form-action 'self'"
+// csp allows only the site's own scripts, styles and images. Forms may also
+// post to the sign-in provider, because signing out can redirect there.
+func (s *Server) csp() string {
+	form := "'self'"
+	if s.Issuer != "" {
+		form += " " + s.Issuer
+	}
+	return "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " +
+		"connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; " +
+		"frame-ancestors 'none'; form-action " + form
+}
 
-func headers(next http.Handler) http.Handler {
+func (s *Server) headers(next http.Handler) http.Handler {
+	csp := s.csp()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", csp)
@@ -122,7 +138,9 @@ const placeholder = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 func (s *Server) html(w http.ResponseWriter, status int, body []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 	w.WriteHeader(status)
 	w.Write(body)
 }
@@ -191,8 +209,23 @@ var chapterFeeds = map[string]feedKind{
 	"events": feedFragment, "events.json": feedJSON,
 }
 
+// admin serves the organizer area's page; the app decides what to show from
+// who is signed in.
+func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
+	m := meta{Title: "Organizers - Beer Beer Beer", SiteName: "Beer Beer Beer Me",
+		Description: "Organizer sign-in for SF Beer.", URL: s.BaseURL + "/admin"}
+	w.Header().Set("X-Robots-Tag", "noindex")
+	w.Header().Set("Cache-Control", "no-store")
+	s.html(w, http.StatusOK, page(s.shell(), m, "", map[string]any{"view": "admin", "me": s.Auth.Me(r)}))
+}
+
 // chapterFile serves a chapter's feeds, or redirects an old image path.
 func (s *Server) chapterFile(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("slug") == "admin" && s.Auth != nil {
+		// /admin/<anything>: the app's own routes, behind sign-in.
+		s.Auth.Require(http.HandlerFunc(s.admin)).ServeHTTP(w, r)
+		return
+	}
 	if kind, ok := chapterFeeds[r.PathValue("file")]; ok {
 		s.feed(kind)(w, r)
 		return
