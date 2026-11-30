@@ -728,7 +728,6 @@ func testMessage(network string, c *connection, err error) string {
 	return "Couldn't reach " + host + "."
 }
 
-
 type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }

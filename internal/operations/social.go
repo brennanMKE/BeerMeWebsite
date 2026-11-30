@@ -63,7 +63,9 @@ func socialOps(s *social.Service) []apiv1.Operation {
 			func(ctx context.Context, in postIn) (social.PostView, error) { return s.Post(ctx, in.ID) }),
 		apiv1.Define(scoped("update_social_post", patch, "/api/v1/admin/social-posts/{id}", apikeys.SocialWrite,
 			"Change an unsent post's text, or its time (which schedules a draft)."),
-			func(ctx context.Context, in updatePostIn) (social.PostView, error) { return s.UpdatePost(ctx, in.ID, in.PostPatch) }),
+			func(ctx context.Context, in updatePostIn) (social.PostView, error) {
+				return s.UpdatePost(ctx, in.ID, in.PostPatch)
+			}),
 		apiv1.Define(func() apiv1.Operation {
 			o := scoped("send_social_post", post, "/api/v1/admin/social-posts/{id}/send", apikeys.SocialWrite, "Send an unsent post now.")
 			o.PublicEffect = "posts to the chapter's Bluesky or Mastodon account within seconds"

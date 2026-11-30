@@ -38,7 +38,7 @@ type fakePDS struct {
 	access   string // access token currently accepted
 	refresh  string // refresh token currently accepted
 	gen      int
-	records  map[string]bool   // rkeys that exist
+	records  map[string]bool // rkeys that exist
 	override map[string]func(w http.ResponseWriter, r *http.Request)
 }
 

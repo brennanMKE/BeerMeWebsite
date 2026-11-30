@@ -366,4 +366,3 @@ func (c *Client) VerifyCredentials(ctx context.Context) (Account, error) {
 	}
 	return Account{Acct: out.Acct, URL: out.URL}, nil
 }
-
