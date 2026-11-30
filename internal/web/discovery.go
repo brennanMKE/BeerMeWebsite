@@ -65,7 +65,7 @@ func (s *Server) llms(w http.ResponseWriter, r *http.Request) {
 	var locs strings.Builder
 	for _, t := range h.Locations {
 		u := b + "/" + t.Slug + "/"
-		fmt.Fprintf(&locs, "- [%s](%s): %s. Calendar feed [iCal](%sical), [RSS](%srss), [Atom](%satom).\n",
+		fmt.Fprintf(&locs, "- [%s](%s): %s. Feeds: [iCal](%sical), [RSS](%srss), [Atom](%satom).\n",
 			t.Name, u, t.City, u, u, u)
 	}
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
