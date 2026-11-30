@@ -5,7 +5,8 @@ The server reads its environment, after filling unset variables from `.env` in t
 | Variable | Default | Meaning |
 |---|---|---|
 | `BASE_URL` | `http://localhost:8090` | Public origin. Feeds, canonical and Open Graph URLs are built from it. Production: `https://www.beerbeerbeer.me`. Chapter subdomains (`sf.beerbeerbeer.me`) are recognized relative to it. |
-| `LISTEN_ADDR` | `127.0.0.1:8090` | Where the server listens; Apache proxies to it. |
+| `LISTEN_ADDR` | `127.0.0.1:$PORT`, else `127.0.0.1:8090` | Where the server listens; Apache proxies to it. |
+| `PORT` | | Port on loopback when `LISTEN_ADDR` is unset. On photon it comes from the port registry's drop-in (8141). |
 | `DATABASE_URL` | (required) | PostgreSQL 16+. Migrations run on every start. |
 | `COOKIE_KEY` | (required, 32+ chars) | Secret for signed values. `openssl rand -hex 32`. |
 | `STORAGE_DIR` | | Development: store images in this directory instead of S3. |

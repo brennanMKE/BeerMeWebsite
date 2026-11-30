@@ -44,7 +44,7 @@ func Load(envFile string) (*Config, error) {
 	}
 	c := &Config{
 		BaseURL:      strings.TrimRight(get("BASE_URL", "http://localhost:8090"), "/"),
-		ListenAddr:   get("LISTEN_ADDR", "127.0.0.1:8090"),
+		ListenAddr:   listenAddr(),
 		DatabaseURL:  os.Getenv("DATABASE_URL"),
 		CookieKey:    os.Getenv("COOKIE_KEY"),
 		StorageDir:   os.Getenv("STORAGE_DIR"),
@@ -66,6 +66,18 @@ func Load(envFile string) (*Config, error) {
 		errs = append(errs, errors.New("COOKIE_KEY must be at least 32 characters (openssl rand -hex 32)"))
 	}
 	return c, errors.Join(errs...)
+}
+
+// listenAddr is LISTEN_ADDR, else loopback on PORT (which photon's port
+// registry supplies), else the development default.
+func listenAddr() string {
+	if v := os.Getenv("LISTEN_ADDR"); v != "" {
+		return v
+	}
+	if p := os.Getenv("PORT"); p != "" {
+		return "127.0.0.1:" + p
+	}
+	return "127.0.0.1:8090"
 }
 
 func get(key, def string) string {

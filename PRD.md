@@ -1,6 +1,6 @@
 # PRD — Beer Beer Beer Me (beerbeerbeer.me), modernized
 
-**Status:** Building. Milestones 1–2 in progress.
+**Status:** Building. Milestones 1–2 done; accounts.beerbeerbeer.me and go.beerbeerbeer.me live; staging at next.beerbeerbeer.me next.
 **Written:** 2026-11-29
 **Replaces:** the static site in `~/Developer/brennanMKE/beerbeerbeer.me` plus the Apache CGI scripts that generate its feeds.
 
@@ -8,7 +8,7 @@
 
 beerbeerbeer.me runs **SF Beer**, a monthly social for Swift developers (or anyone, really) that moves to a different bar each month. Today it is a hand-edited static page, an `events.json` file, and CGI scripts on Apache that turn that file into iCal, RSS, Atom and an HTML fragment. Every new event means editing JSON, uploading a banner image by hand, and posting to Bluesky by hand.
 
-The new site is one Go binary with PostgreSQL and a Svelte single-page app. Organizers sign in with a passkey through **Portiko**, running inside the same binary. Images live in S3 through **Poikile**. Events are entered in an admin screen, the feeds are generated from the database, and announcements go out to **Bluesky and a new Mastodon account** on a schedule.
+The new site is one Go binary with PostgreSQL and a Svelte single-page app. Organizers sign in with a passkey through **Portiko** at accounts.beerbeerbeer.me, the provider shared by every beerbeerbeer.me site. Images live in S3 through **Poikile**. Events are entered in an admin screen, the feeds are generated from the database, and announcements go out to **Bluesky and a new Mastodon account** on a schedule.
 
 Every public URL that exists today keeps working.
 
@@ -20,7 +20,7 @@ Two more integrations, added after the first draft: every event gets a tracked s
 
 1. **Keep every public URL and feed working**, with no subscriber having to re-subscribe (§4).
 2. **Organizers manage events in the browser**: create, edit, cancel, publish, with a banner and photo per event.
-3. **Passkey-only sign-in** for organizers, through Portiko embedded in the site.
+3. **Passkey-only sign-in** for organizers, through the shared Portiko provider at accounts.beerbeerbeer.me.
 4. **Images in S3 through Poikile**, not in the repository and not on the server's disk.
 5. **Automatic posting to Bluesky and Mastodon**: an announcement when an event is published, a reminder before it, and a cancellation notice if it is cancelled.
 6. **Valid feeds.** Fix the defects in the current ones (§4.3) without changing their URLs.
@@ -111,18 +111,17 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Audit log**: who changed what, when.
 - **Short links** and **Luma** status per event (§5.6, §5.7).
 
-### 5.3 Authentication (Portiko, embedded)
+### 5.3 Authentication (Portiko at accounts.beerbeerbeer.me)
 
-Follow Agora's pattern (`~/Developer/Kolonnade/Agora/internal/idp`, `internal/config/portiko.go`):
+**Changed 2026-11-29:** sign-in is a shared, standalone provider, not one embedded in this binary. It is **live**.
 
-- Portiko's `provider` runs **in-process**, served at `https://www.beerbeerbeer.me/id` (the issuer), on the site's own port.
-- Its tables live in a **`portiko` schema** of the site's database; `provider.Migrate` runs on every start.
-- The site registers itself as a first-party client with `RegisterClient` on every start (redirect `/auth/callback`, back-channel logout `/auth/backchannel-logout`, events `/auth/events`).
-- The site is a relying party through `rp` and `rp/session`, reaching the provider in-process (loopback) so startup does not depend on Apache.
-- **Passkeys only.** `PORTIKO_PASSWORDS=off`. WebAuthn RP ID `beerbeerbeer.me` (the apex, so a future `sf.` or other host still works), origin `https://www.beerbeerbeer.me`.
-- **Registration**: `PORTIKO_REGISTRATION=code` with `PORTIKO_BOOTSTRAP_CODE` for the first admin; afterwards organizers join only by an invite an admin creates (a `RegistrationPolicy`, as Agora does).
-- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` and chapter membership. Portiko answers only who someone is.
-- Mail for recovery goes through SES SMTP (`PORTIKO_SMTP_*`), or is disabled in development.
+- **Provider**: plain Kolonnade `portiko` at **https://accounts.beerbeerbeer.me** (`portiko-beerme.service` on photon, port 8140, its own database `portiko_beerme`). It is the identity provider for every beerbeerbeer.me site: `go.` today, `www.` next, more later. Deployment notes: `~/Developer/AWS` (`Secrets.md`, `Ports.md`, `remote/etc/...`).
+- **Passkeys only** (`PASSWORDS=off`). WebAuthn RP ID **`beerbeerbeer.me`** (the apex, so any subdomain can use the same passkeys), origin `https://accounts.beerbeerbeer.me`. This is permanent: changing it means everyone re-enrolls.
+- **Registration is open** (`REGISTRATION=open`, decided 2026-11-29). An account proves only who someone is; each site decides what they may do. Mail (sign-up codes, recovery) goes from `noreply@beerbeerbeer.me` through SES.
+- **Each site is a first-party client** registered at the provider, which lists it under "Your sites" on the account page. Registering one: `portiko register-client -first-party -scopes openid,profile,email,offline_access <id> <audience> <redirect>`, then `set-logout-uri`, `set-events-uri`, and (until Kolonnade/Portiko#2) SQL for `display_name` and `post_logout_redirect_uris`. Run it on photon so the secret is never in argv elsewhere.
+- **This site** (www) becomes client `www-beerbeerbeer` ("SF Beer"), audience `https://www.beerbeerbeer.me`, redirect `/auth/callback`, back-channel logout `/auth/backchannel`, events `/auth/events`, post-logout `/`. Its secret is already in the vault (`beer_me.prod.photon.beerme.portiko_client_secret`).
+- The site is a relying party through Portiko's `rp` and `rp/session/pgstore`, with `PORTIKO_ISSUER=https://accounts.beerbeerbeer.me`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`. ShortLinks' external mode (ShortLinks #0194) is the working reference. If the provider is down at startup, the public site still serves and sign-in answers 503 until discovery succeeds.
+- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` and chapter membership. The first organizer is the address in `ADMIN_EMAIL`; later organizers join by an invite an admin creates, and anyone else who signs in sees "not an organizer".
 - Cookies are host-only `__Host-` cookies.
 
 Portiko and Poikile are imported as Go modules (`github.com/Kolonnade/Portiko`, `github.com/Kolonnade/Poikile`), pinned to a commit. **Do not copy their code**; open an issue upstream if something needed is unexported. During development a `go.work` in a parent directory may point at local checkouts, as Agora does; the committed `go.mod` must build without it.
@@ -156,8 +155,8 @@ Follow Agora's pattern (`~/Developer/Kolonnade/Agora/internal/assets`, `internal
 
 [ShortLinks](https://github.com/brennanMKE/ShortLinks) (`~/Developer/brennanMKE/ShortLinks`) is the self-hosted shortener already running for other sites. Reference client: OpenCircuitSF's `internal/shortlinks` and `internal/guideposts/links.go` (adapt, keep the tests).
 
-- **New ShortLinks instance** at `go.beerbeerbeer.me` (its own systemd service, port, database and passkeys, as in `~/Developer/AWS/ShortLinks.md`). It is a separate website and deployment, not part of the beerme binary. If a shorter domain is bought later, only `SHORTLINKS_URL` and the instance's `BASE_URL` change; stored links keep their keys.
-- **Client config**: `SHORTLINKS_URL` (default `https://go.beerbeerbeer.me`) and `SHORTLINKS_TOKEN` (an API token, `slk_…`, from a service account on that instance). Unset means the feature is off and the admin says so.
+- **ShortLinks instance at `go.beerbeerbeer.me`: live since 2026-11-29** (`shortlinks-beerme.service`, port 8087, database `shortlinks_beerme`). It is a separate website and deployment, not part of the beerme binary. It signs in through `accounts.beerbeerbeer.me` (client `go-beerbeerbeer`, "Short Links") using ShortLinks' external-provider mode (#0194); the admin is the organizer's Portiko account. Notes: `~/Developer/AWS/ShortLinks.md`. If a shorter domain is bought later, only `SHORTLINKS_URL` and the instance's `BASE_URL` change; stored links keep their keys.
+- **Client config**: `SHORTLINKS_URL` (default `https://go.beerbeerbeer.me`) and `SHORTLINKS_TOKEN` (an API token, `slk_…`, minted in that instance's Account → API tokens; Brennan stores it in the vault as `beer_me.prod.photon.beerme.shortlinks_token`). Unset means the feature is off and the admin says so.
 - **Per event**: one campaign per event (slug from chapter + date + venue, e.g. `sf-2026-11-10-crafty-fox`) and one link per channel (`bluesky`, `mastodon`, `luma`, `print`), each pointing at the event's anchor with UTM parameters. A custom alias for the main link (`go.beerbeerbeer.me/sf-crafty-fox`). Minted when the event is published, idempotently (ShortLinks de-duplicates on destination), never inside a database transaction.
 - **Used by**: social post templates (`{short_url}`), the Luma description, and a QR code (ShortLinks' `LinkQRSVG`) downloadable in admin for printing at the bar.
 - **Stats**: the event's campaign click totals shown in admin (`CampaignStats`).
@@ -179,16 +178,15 @@ Luma is where people RSVP and discover the event. Two levels, the first in v1:
 ### 6.1 Shape
 
 ```
-Browser ── Apache (TLS, www.beerbeerbeer.me, sf.beerbeerbeer.me) ── beerme (Go, :8080)
+Browser ── Apache (TLS, www.beerbeerbeer.me, sf.beerbeerbeer.me) ── beerme (Go, :8141)
                                                                     ├─ /           SPA (embedded web/dist)
                                                                     ├─ /sf/…        feeds, fragment, json
                                                                     ├─ /api/…       JSON API for the SPA
-                                                                    ├─ /id/…        Portiko provider (embedded)
-                                                                    ├─ /auth/…      relying-party callbacks
+                                                                    ├─ /auth/…      relying-party callbacks (provider: accounts.beerbeerbeer.me)
                                                                     ├─ /media/…     Poikile serve
                                                                     └─ workers      outbox sender, session sweep
                                                                          │
-                                                       PostgreSQL ───────┤  schemas: public, portiko
+                                                       PostgreSQL ───────┤  database beerme
                                                        S3 (Poikile) ─────┘
                                                        Bluesky / Mastodon APIs (outbound)
                                                        ShortLinks at go.beerbeerbeer.me (outbound, API token)
@@ -202,12 +200,12 @@ One binary, one systemd unit, one database. The SPA is built by Vite and embedde
 | Layer | Choice |
 |---|---|
 | Server | Go 1.26, `net/http` with the 1.22+ pattern router, `log/slog` |
-| Database | PostgreSQL 16+, `pgx/v5`, plain SQL migrations in `migrations/`, run on start |
+| Database | PostgreSQL 15+ (photon runs 15.19), `pgx/v5`, plain SQL migrations in `migrations/`, run on start |
 | Frontend | Svelte 5 + TypeScript + Vite, SPA, `svelte-check`, Vitest (same toolchain as OpenCircuitSF's `web/`) |
-| Identity | Portiko (`provider`, `rp`, `rp/session`), embedded |
+| Identity | Portiko `rp` and `rp/session/pgstore`, against the shared provider at accounts.beerbeerbeer.me |
 | Assets | Poikile (`store/s3`, `store/fs`, `bucket`, `upload`, `process/image`, `cache`, `serve`) |
 | Feeds | Hand-written encoders with golden-file tests (no feed library needed) |
-| Hosting | Existing Amazon Linux EC2 host, Apache 2 as the TLS reverse proxy, systemd |
+| Hosting | `photon` (Amazon Linux 2023 EC2, arm64), Apache 2 as the TLS reverse proxy, systemd; port 8141 from the host's registry; binary built on the Mac for linux/arm64 |
 
 ### 6.3 Repository layout
 
@@ -217,7 +215,6 @@ internal/config/     env loading and validation
 internal/db/         pool, migrations runner
 internal/chapters/   chapters, venues, events (domain + store)
 internal/feeds/      ical, rss, atom, fragment, events.json
-internal/idp/        embedded Portiko provider
 internal/auth/       relying party, organizers, invites, middleware
 internal/assets/     Poikile wiring and resolver
 internal/social/     bluesky, mastodon, outbox worker, templates
@@ -257,14 +254,14 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 1. Import `sf/events.json` (13 events, Trick Dog 2025-01-14 through Crafty Fox 2026-11-10) as published SF events, creating venues from `location`, `address`, `yelp`.
 2. Import images from the old `sf/` and `images/` directories into Poikile and attach them.
 3. Store the Bluesky DID and connect the Bluesky app password; create and connect the Mastodon account.
-3a. Stand up the ShortLinks instance at `go.beerbeerbeer.me` (DNS, cert, vhost, systemd, database), create its service account and API token. Set the Luma calendar id.
-4. Run the new binary beside Apache's CGI on a staging host name; diff the feeds against the old ones (same events, same times).
+3a. ~~Stand up `accounts.beerbeerbeer.me` and the ShortLinks instance at `go.beerbeerbeer.me`~~ (done 2026-11-29). Still to do: mint the ShortLinks API token, set the Luma calendar id.
+4. Run the new binary beside Apache's CGI at **`next.beerbeerbeer.me`** (staging, same photon service and database that later serve www); diff the feeds against the old ones (same events, same times). Images go to S3 here.
 5. Switch Apache's `www.beerbeerbeer.me` vhost to proxy to the Go app. Keep `sf.beerbeerbeer.me/.well-known/atproto-did` working before, during and after.
 6. Keep the old repository and CGI scripts in place, disabled, for one month for rollback.
 
 ## 8. Configuration (environment)
 
-`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials), `PORTIKO_EMBEDDED=1`, `PORTIKO_CRYPTO_KEY`, `PORTIKO_REGISTRATION`, `PORTIKO_BOOTSTRAP_CODE`, `PORTIKO_PASSWORDS=off`, `PORTIKO_SMTP_*`, `PORTIKO_EMAIL_FROM`, `PORTIKO_TRUSTED_PROXIES`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN`, `SOCIAL_PAUSED`, `SHORTLINKS_URL`, `SHORTLINKS_TOKEN`, `LUMA_API_KEY` (later). Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file.
+`BASE_URL`, `DATABASE_URL`, `LISTEN_ADDR`, `COOKIE_KEY`, `ENCRYPTION_KEY` (social credentials), `PORT` (from the host's port registry; `LISTEN_ADDR` overrides), `PORTIKO_ISSUER`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`, `ADMIN_EMAIL`, `S3_REGION`, `S3_ENDPOINT` (MinIO), `BUCKET_PREFIX`, `STORAGE_DIR` (development), `SOCIAL_DRY_RUN`, `SOCIAL_PAUSED`, `SHORTLINKS_URL`, `SHORTLINKS_TOKEN`, `LUMA_API_KEY` (later). Documented in `docs/configuration.md`; secrets only in `.env` (git-ignored) or the systemd environment file. Production secrets live in the Homelab vault as `beer_me.prod.photon.beerme.<key>` and are rendered into `/etc/beerme/config.env`.
 
 ## 9. Quality bar
 
@@ -279,18 +276,18 @@ Event start and end are stored as `timestamptz`, computed from the chapter's loc
 
 1. **Skeleton** — Go module, config, migrations, embedded SPA placeholder, health check, CI.
 2. **Read-only public site** — chapters, venues, events schema; legacy import; `/`, `/sf/`, all feeds, fragment, events.json, redirects. Feature parity with today.
-3. **Sign-in** — embedded Portiko, passkey enrollment with bootstrap code, organizers and invites.
+3. **Sign-in** — relying party of accounts.beerbeerbeer.me (provider live), organizers and invites.
 4. **Admin** — OpenCircuitSF-style shell; events, venues, chapters CRUD; dashboard; audit log.
 5. **Images** — Poikile upload, processing, serving; migrate legacy images.
 6. **Social** — Bluesky and Mastodon connections, templates, outbox worker, dry run.
-6a. **Short links and Luma** — ShortLinks instance at `go.beerbeerbeer.me`, client, per-event campaigns, QR; Luma iCal check and "copy for Luma".
+6a. **Short links and Luma** — ShortLinks instance at `go.beerbeerbeer.me` (live), client, per-event campaigns, QR; Luma iCal check and "copy for Luma".
 7. **Cutover** — deploy, Apache switch, verify feeds and the Bluesky handle, retire CGI.
 
 ## 11. Open questions
 
 - **Q1.** Which Mastodon instance hosts the new account (e.g. `mastodon.social`, `sfba.social`, `hachyderm.io`, `iosdev.space`), and what handle?
 - **Q2.** Is the audience still "Swift developers" first? It sets the default hashtags (`#swiftlang`, `#iosdev`, `#sanfrancisco`).
-- **Q3.** Same EC2 host as today, or a new one? Is PostgreSQL already on it?
+- ~~**Q3.**~~ Same host: `photon`, PostgreSQL 15.19.
 - **Q4.** Should the `sf.beerbeerbeer.me` host serve anything besides the atproto DID (e.g. redirect to `/sf/`)?
 - **Q5.** Keep the `/sf/events` HTML fragment indefinitely, or retire it after checking server logs for outside users?
 - **Q7.** Is a shorter domain for ShortLinks coming? `go.beerbeerbeer.me` until then.
