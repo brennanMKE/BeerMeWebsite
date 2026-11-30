@@ -28,7 +28,7 @@ import (
 // Organizer is someone allowed into /admin.
 type Organizer struct {
 	ID          string `json:"id"`
-	Email       string `json:"email"`
+	Email       string `json:"email,omitempty"`
 	DisplayName string `json:"displayName"`
 	IsAdmin     bool   `json:"isAdmin"`
 }
@@ -222,22 +222,24 @@ type MeView struct {
 	SignInEnabled bool       `json:"signInEnabled"`
 	SignInReady   bool       `json:"signInReady"`
 	SignedIn      bool       `json:"signedIn"`
-	Email         string     `json:"email,omitempty"`
 	Name          string     `json:"name,omitempty"`
 	Avatar        string     `json:"avatar,omitempty"`
 	Organizer     *Organizer `json:"organizer"`
 	AccountsURL   string     `json:"accountsUrl,omitempty"`
 }
 
-// Me describes the request's person; use it under Require or Optional.
+// Me describes the request's person; use it under Require or Optional. It
+// never carries an email address: the page doesn't need one, and showing it
+// on screen is a privacy leak.
 func (a *Auth) Me(r *http.Request) MeView {
 	v := MeView{SignInEnabled: a.Enabled(), SignInReady: a.Ready(), AccountsURL: a.cfg.PortikoIssuer}
 	s, ok := rp.SessionFrom(r.Context())
 	if !ok {
 		return v
 	}
-	v.SignedIn, v.Email, v.Name, v.Avatar = true, s.Email, s.Name, s.Avatar
+	v.SignedIn, v.Name, v.Avatar = true, notEmail(s.Name), s.Avatar
 	if o, err := a.OrganizerBySubject(r.Context(), s.Subject); err == nil {
+		o.Email, o.DisplayName = "", notEmail(o.DisplayName)
 		v.Organizer = o
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		a.log.Error("organizer lookup", "err", err)
@@ -368,4 +370,13 @@ func (a *Auth) SessionOrganizer(r *http.Request) (*Organizer, int, string) {
 		return nil, http.StatusInternalServerError, "internal error"
 	}
 	return o, 0, ""
+}
+
+// notEmail drops a name that is really an email address, which some accounts
+// use as their display name.
+func notEmail(name string) string {
+	if strings.Contains(name, "@") {
+		return ""
+	}
+	return name
 }

@@ -69,7 +69,6 @@ export interface Home {
 // Mirrors internal/auth.MeView.
 export interface Organizer {
   id: string;
-  email: string;
   displayName: string;
   isAdmin: boolean;
 }
@@ -78,7 +77,6 @@ export interface Me {
   signInEnabled: boolean;
   signInReady: boolean;
   signedIn: boolean;
-  email?: string;
   name?: string;
   avatar?: string;
   organizer: Organizer | null;

@@ -11,7 +11,8 @@
   import { link, route } from './admin/router.svelte';
 
   let { me }: { me: Me } = $props();
-  const who = $derived(me.name || me.email || 'you');
+  // A name only, never an email address (the server sends none).
+  const who = $derived(me.name || me.organizer?.displayName || 'an organizer');
   // One location today; the editor is written per location for later ones.
   const slug = 'sf';
   const page = $derived.by(() => {
