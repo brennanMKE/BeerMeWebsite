@@ -7,6 +7,8 @@ const backend = process.env.BACKEND ?? 'http://127.0.0.1:8090';
 
 export default defineConfig({
   plugins: [svelte()],
+  // Tests mount components in jsdom, so they need Svelte's browser build.
+  resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
   server: {
     proxy: {

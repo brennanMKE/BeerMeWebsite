@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/brennanMKE/BeerMeWebsite/internal/admin"
 	"github.com/brennanMKE/BeerMeWebsite/internal/api"
 	"github.com/brennanMKE/BeerMeWebsite/internal/assets"
 	"github.com/brennanMKE/BeerMeWebsite/internal/auth"
@@ -49,6 +50,11 @@ func (s *Server) Handler() http.Handler {
 		s.Auth.Routes(mux)
 		mux.Handle("GET /admin", s.Auth.Require(http.HandlerFunc(s.admin)))
 		mux.Handle("GET /admin/{$}", s.Auth.Require(http.HandlerFunc(s.admin)))
+		// The editor's own pages: /admin/events, /admin/events/new, /admin/events/{id}.
+		mux.Handle("GET /admin/{page}", s.Auth.Require(http.HandlerFunc(s.admin)))
+		mux.Handle("GET /admin/events/{id}", s.Auth.Require(http.HandlerFunc(s.admin)))
+		(&admin.API{Pool: s.Site.Store.Pool, Store: s.Site.Store, BaseURL: s.BaseURL, Log: s.Log,
+			Guard: s.Auth.RequireOrganizerAPI}).Routes(mux)
 	}
 	mux.Handle("GET /media/{id}", s.Assets.Handler())
 	mux.HandleFunc("GET /assets/{file}", s.static)

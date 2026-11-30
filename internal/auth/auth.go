@@ -299,3 +299,59 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
 }
+
+type organizerKey struct{}
+
+// WithOrganizer attaches an organizer to a context.
+func WithOrganizer(ctx context.Context, o *Organizer) context.Context {
+	return context.WithValue(ctx, organizerKey{}, o)
+}
+
+// OrganizerFrom returns the organizer RequireOrganizerAPI attached.
+func OrganizerFrom(ctx context.Context) (*Organizer, bool) {
+	o, ok := ctx.Value(organizerKey{}).(*Organizer)
+	return o, ok && o != nil
+}
+
+// RequireOrganizerAPI runs next for a signed-in, active organizer, with the
+// organizer in the context. Anyone else gets JSON: 401 when not signed in,
+// 403 when not an organizer, 503 while the provider is unreachable. A
+// state-changing request must come from this site's own pages.
+func (a *Auth) RequireOrganizerAPI(next http.Handler) http.Handler {
+	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s, ok := rp.SessionFrom(r.Context())
+		if !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
+			return
+		}
+		o, err := a.OrganizerBySubject(r.Context(), s.Subject)
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "not an organizer"})
+			return
+		}
+		if err != nil {
+			a.log.Error("organizer lookup", "err", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(WithOrganizer(r.Context(), o)))
+	})
+	guarded := http.Handler(inner)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		st := a.state.Load()
+		if st == nil {
+			if !a.Enabled() {
+				writeJSON(w, http.StatusNotFound, map[string]string{"error": "sign-in is not set up"})
+				return
+			}
+			w.Header().Set("Retry-After", "60")
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "sign-in unavailable"})
+			return
+		}
+		h := st.client.RequireUserAPI(guarded)
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			h = a.sameOrigin(h)
+		}
+		h.ServeHTTP(w, r)
+	})
+}

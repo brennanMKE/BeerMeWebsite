@@ -1,8 +1,18 @@
 <script lang="ts">
   import type { Me } from '../lib/types';
+  import EventEditor from './admin/EventEditor.svelte';
+  import EventList from './admin/EventList.svelte';
+  import { route } from './admin/router.svelte';
 
   let { me }: { me: Me } = $props();
   const who = $derived(me.name || me.email || 'you');
+  // One chapter today; the editor is written per chapter for later ones.
+  const slug = 'sf';
+  const page = $derived.by(() => {
+    const m = /^\/admin\/events\/([^/]+)\/?$/.exec(route.path);
+    if (m) return { kind: 'event' as const, id: m[1] === 'new' ? null : m[1] };
+    return { kind: 'list' as const, id: null };
+  });
 </script>
 
 <main class="admin">
@@ -22,10 +32,14 @@
       Signed in as <strong>{who}</strong>
       {#if me.organizer.isAdmin}<span class="badge">Admin</span>{/if}
     </p>
-    <p class="muted">{me.organizer.email}</p>
-    <section class="card">
-      <h2>Events</h2>
-      <p>The event editor is next: create, duplicate, publish and cancel events, and manage venues and images.</p>
+    <section class="panel">
+      {#key page.kind + (page.id ?? '')}
+        {#if page.kind === 'event'}
+          <EventEditor {slug} id={page.id} />
+        {:else}
+          <EventList {slug} />
+        {/if}
+      {/key}
     </section>
   {:else}
     <p class="who">Signed in as <strong>{who}</strong>.</p>
@@ -42,7 +56,7 @@
 
 <style>
   .admin {
-    max-width: 600px;
+    max-width: 680px;
     margin: 40px auto;
     padding: 20px 24px 28px;
     background: white;
@@ -77,20 +91,10 @@
     font-weight: bold;
     vertical-align: middle;
   }
-  .muted {
-    color: #666;
-    margin-top: 0;
-  }
-  .card {
-    margin: 20px 0;
-    padding: 14px 16px;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-    background: #fafafa;
-  }
-  .card h2 {
-    margin: 0 0 6px;
-    font-size: 17px;
+  .panel {
+    margin: 18px 0 8px;
+    padding-top: 16px;
+    border-top: 1px solid #eee;
   }
   .row {
     display: flex;
