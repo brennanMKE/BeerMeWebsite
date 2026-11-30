@@ -5,6 +5,8 @@
 //	beerme import-legacy <dir>   import the old static site at dir
 //	beerme attach-image <slug> <YYYY-MM-DD> banner|photo <file> [alt text]
 //	                             add an image to an existing event
+//	beerme copy-storage <dir>    copy every image from the filesystem store at
+//	                             dir to the configured store (S3 when STORAGE_DIR is unset)
 package main
 
 import (
@@ -100,6 +102,23 @@ func run(log *slog.Logger, args []string) error {
 			return err
 		}
 		log.Info("image attached", "chapter", args[1], "date", args[2], "role", args[3], "file", args[4])
+		return nil
+	case "copy-storage":
+		if len(args) != 2 {
+			return errors.New("usage: beerme copy-storage <dir of the filesystem store>")
+		}
+		if cfg.StorageDir != "" {
+			return errors.New("copy-storage: unset STORAGE_DIR so the destination is S3")
+		}
+		src, err := pfs.New(args[1], pfs.Options{Secret: []byte(cfg.CookieKey)})
+		if err != nil {
+			return err
+		}
+		res, err := assets.Copy(ctx, pool, src, prov, as)
+		if err != nil {
+			return err
+		}
+		log.Info("storage copied", "buckets", res.Buckets, "assets", res.Assets, "objects", res.Objects)
 		return nil
 	case "", "serve":
 	default:
