@@ -22,6 +22,7 @@
   import { ask, dialog, flash } from './dialog.svelte';
   import EventPreview from './EventPreview.svelte';
   import ImagePicker from './ImagePicker.svelte';
+  import SocialPosts from './SocialPosts.svelte';
   import VenueFields from './VenueFields.svelte';
   import { link, navigate, setLeaveGuard } from './router.svelte';
 
@@ -489,6 +490,7 @@
 
     <EventPreview {preview} status={event?.status ?? null} />
   </div>
+  {#if event}<SocialPosts {event} timeZone={chapter.timeZone} />{/if}
 {/if}
 
 <style>

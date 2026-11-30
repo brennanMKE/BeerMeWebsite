@@ -32,6 +32,7 @@ function stub(more: (c: Call) => Promise<Response> | null = () => null) {
     if (url.includes('/venues?')) return respond({ items: [fox, zam], nextCursor: null });
     if (url.includes('/images?')) return respond({ items: [], nextCursor: null });
     if (url === '/api/v1/admin/chapters/sf') return respond(chapter);
+    if (url.endsWith('/social-posts')) return respond({ items: [], nextCursor: null });
     if (url === '/api/v1/admin/events/' + ID && c.method === 'GET') return respond(draft);
     return respond({ error: { code: 'internal', message: 'unexpected ' + url } }, 500);
   });

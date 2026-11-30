@@ -7,6 +7,7 @@
   import EventList from './admin/EventList.svelte';
   import Notice from './admin/Notice.svelte';
   import ApiKeys from './admin/ApiKeys.svelte';
+  import Settings from './admin/Settings.svelte';
   import { link, route } from './admin/router.svelte';
 
   let { me }: { me: Me } = $props();
@@ -17,9 +18,10 @@
     const m = /^\/admin\/events\/([^/]+)\/?$/.exec(route.path);
     if (m) return { kind: 'event' as const, id: m[1] === 'new' ? null : m[1] };
     if (/^\/admin\/keys\/?$/.test(route.path)) return { kind: 'keys' as const, id: null };
+    if (/^\/admin\/settings\/?$/.test(route.path)) return { kind: 'settings' as const, id: null };
     return { kind: 'list' as const, id: null };
   });
-  const labels = { event: 'Event', list: 'Events', keys: 'API keys' };
+  const labels = { event: 'Event', list: 'Events', keys: 'API keys', settings: 'Settings' };
 
   // Going to another screen moves keyboard and screen-reader focus to it,
   // as a page load would.
@@ -53,13 +55,18 @@
       {#if me.organizer.isAdmin}<span class="tag">Admin</span>{/if}
     </p>
     <nav class="tabs" aria-label="Organizers">
-      <a href="/admin/events" onclick={link} aria-current={page.kind !== 'keys' ? 'page' : undefined}>Events</a>
+      <a href="/admin/events" onclick={link} aria-current={page.kind === 'list' || page.kind === 'event' ? 'page' : undefined}>Events</a>
       <a href="/admin/keys" onclick={link} aria-current={page.kind === 'keys' ? 'page' : undefined}>API keys</a>
+      {#if me.organizer.isAdmin}
+        <a href="/admin/settings" onclick={link} aria-current={page.kind === 'settings' ? 'page' : undefined}>Settings</a>
+      {/if}
     </nav>
     <section class="panel" tabindex="-1" aria-label={labels[page.kind]} bind:this={panel}>
       {#key page.kind + (page.id ?? '')}
         {#if page.kind === 'event'}
           <EventEditor {slug} id={page.id} />
+        {:else if page.kind === 'settings'}
+          <Settings {slug} isAdmin={me.organizer.isAdmin} />
         {:else if page.kind === 'keys'}
           <ApiKeys isAdmin={me.organizer.isAdmin} />
         {:else}
