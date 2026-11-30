@@ -1,31 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { formFrom, formProblem, groupEvents, type AdminEvent, type ChapterInfo } from './adminApi';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiError, endsNextDay, formErrors, formFrom, formProblem, isDirty, venueErrors, type ChapterInfo } from './adminApi';
 
 const chapter: ChapterInfo = {
   id: 'c', slug: 'sf', name: 'SF Beer', timeZone: 'America/Los_Angeles', defaultStart: '18:00', defaultEnd: '20:00', url: '',
 };
-
-function ev(id: string, status: AdminEvent['status'], date: string, upcoming: boolean): AdminEvent {
-  return {
-    id, title: id, status, date, start: '18:00', end: '20:00', when: '', venue: null, bannerId: null, photoId: null,
-    notes: '', lumaUrl: '', sequence: 0, publishedAt: null, updatedAt: '', url: '', upcoming,
-  };
-}
-
-describe('groupEvents', () => {
-  it('splits drafts, upcoming soonest first, and past newest first', () => {
-    const g = groupEvents([
-      ev('old', 'published', '2025-01-14', false),
-      ev('next', 'published', '2026-12-08', true),
-      ev('later', 'cancelled', '2027-01-12', true),
-      ev('draft', 'draft', '2027-02-09', true),
-      ev('newer', 'published', '2026-11-10', false),
-    ]);
-    expect(g.drafts.map((e) => e.id)).toEqual(['draft']);
-    expect(g.upcoming.map((e) => e.id)).toEqual(['next', 'later']);
-    expect(g.past.map((e) => e.id)).toEqual(['newer', 'old']);
-  });
-});
 
 describe('form', () => {
   it('starts a new event at the chapter default times', () => {
@@ -45,5 +23,62 @@ describe('form', () => {
     f.venueId = '';
     f.newVenue = { name: ' ', address: '', yelp: '', map: '' };
     expect(formProblem(f)).toBe('The new venue needs a name.');
+  });
+  it('names every field with a problem', () => {
+    const f = formFrom(null, chapter);
+    f.start = '';
+    f.lumaUrl = 'http://luma.com/x';
+    f.notes = 'x'.repeat(2001);
+    expect(Object.keys(formErrors(f)).sort()).toEqual(['date', 'lumaUrl', 'notes', 'start', 'venue']);
+    f.newVenue = { name: 'Zam Zam', address: '', yelp: 'yelp.com/zam', map: 'http://maps.example/x' };
+    const e = formErrors(f);
+    expect(e.venue).toBeUndefined();
+    expect(e['venue.yelp']).toMatch(/https/);
+    expect(e['venue.map']).toMatch(/https/);
+    expect(venueErrors({ name: '', address: '', yelp: '', map: '' })['venue.name']).toBe('The venue needs a name.');
+  });
+  it('lets a night run past midnight, up to 12 hours', () => {
+    const f = { ...formFrom(null, chapter), venueId: 'v', date: '2026-12-08', start: '21:00', end: '01:00' };
+    expect(endsNextDay(f.start, f.end)).toBe(true);
+    expect(formErrors(f)).toEqual({});
+    f.start = '06:00';
+    f.end = '23:00';
+    expect(formErrors(f).end).toBe('An event can last at most 12 hours.');
+    f.end = '06:00'; // a full day
+    expect(formErrors(f).end).toBeDefined();
+  });
+  it('knows when the form has unsaved changes', () => {
+    const saved = formFrom(null, chapter);
+    const f = formFrom(null, chapter);
+    expect(isDirty(f, saved)).toBe(false);
+    f.notes = 'Back patio';
+    expect(isDirty(f, saved)).toBe(true);
+    f.notes = '';
+    expect(isDirty(f, saved)).toBe(false);
+  });
+});
+
+describe('api', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('carries the field a refusal is about', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response(JSON.stringify({ error: 'Give an end time.', field: 'end' }), { status: 400 })));
+    const err = await api.update('e1', formFrom(null, chapter)).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect([err.message, err.field, err.status]).toEqual(['Give an end time.', 'end', 400]);
+  });
+  it('deletes a draft with DELETE and no body back', async () => {
+    const calls: Array<[string, string | undefined]> = [];
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push([url, init?.method]);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    await expect(api.remove('e1')).resolves.toBeUndefined();
+    expect(calls).toEqual([['/api/admin/events/e1', 'DELETE']]);
+  });
+  it('says so when the server cannot be reached', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    await expect(api.events('sf')).rejects.toThrow(/reach the server/);
   });
 });

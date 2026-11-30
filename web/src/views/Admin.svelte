@@ -1,7 +1,11 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { Me } from '../lib/types';
+  import './admin/admin.css';
+  import ConfirmDialog from './admin/ConfirmDialog.svelte';
   import EventEditor from './admin/EventEditor.svelte';
   import EventList from './admin/EventList.svelte';
+  import Notice from './admin/Notice.svelte';
   import { route } from './admin/router.svelte';
 
   let { me }: { me: Me } = $props();
@@ -13,9 +17,22 @@
     if (m) return { kind: 'event' as const, id: m[1] === 'new' ? null : m[1] };
     return { kind: 'list' as const, id: null };
   });
+
+  // Going to another screen moves keyboard and screen-reader focus to it,
+  // as a page load would.
+  let panel = $state<HTMLElement | null>(null);
+  let first = true;
+  $effect(() => {
+    void route.path;
+    if (first) {
+      first = false;
+      return;
+    }
+    tick().then(() => panel?.focus());
+  });
 </script>
 
-<main class="admin">
+<main class="admin" class:wide={page.kind === 'event'}>
   <p class="crumb"><a href="/sf/">← SF Beer</a></p>
   <h1>Organizers</h1>
 
@@ -30,9 +47,9 @@
     <p class="who">
       {#if me.avatar}<span class="avatar" aria-hidden="true">{me.avatar}</span>{/if}
       Signed in as <strong>{who}</strong>
-      {#if me.organizer.isAdmin}<span class="badge">Admin</span>{/if}
+      {#if me.organizer.isAdmin}<span class="tag">Admin</span>{/if}
     </p>
-    <section class="panel">
+    <section class="panel" tabindex="-1" aria-label={page.kind === 'event' ? 'Event' : 'Events'} bind:this={panel}>
       {#key page.kind + (page.id ?? '')}
         {#if page.kind === 'event'}
           <EventEditor {slug} id={page.id} />
@@ -41,6 +58,8 @@
         {/if}
       {/key}
     </section>
+    <ConfirmDialog />
+    <Notice />
   {:else}
     <p class="who">Signed in as <strong>{who}</strong>.</p>
     <p>This account isn't an organizer for SF Beer. Ask an organizer to invite you, then sign in again.</p>
@@ -65,9 +84,9 @@
     text-align: left;
     box-sizing: border-box;
   }
-  .crumb {
-    margin: 0 0 8px;
-    font-size: 14px;
+  /* The editor has the live preview beside the form. */
+  .admin.wide {
+    max-width: 1040px;
   }
   h1 {
     margin: 0 0 16px;
@@ -80,7 +99,7 @@
     font-size: 22px;
     margin-right: 4px;
   }
-  .badge {
+  .tag {
     display: inline-block;
     margin-left: 6px;
     padding: 2px 8px;
@@ -96,6 +115,10 @@
     padding-top: 16px;
     border-top: 1px solid #eee;
   }
+  /* Focused by script on navigation only; it is not a control. */
+  .panel:focus {
+    outline: none;
+  }
   .row {
     display: flex;
     gap: 10px;
@@ -104,23 +127,11 @@
   form {
     margin: 0;
   }
-  .button {
-    display: inline-block;
-    padding: 8px 14px;
-    border: 1px solid #007bff;
-    border-radius: 6px;
-    background: white;
-    color: #007bff;
-    font: inherit;
-    font-size: 14px;
-    cursor: pointer;
-  }
-  .button:hover {
-    text-decoration: none;
-    background: #eef5ff;
-  }
-  .button.primary {
-    background: #007bff;
-    color: white;
+  @media (max-width: 480px) {
+    .admin {
+      margin: 0 auto;
+      padding: 16px 14px 24px;
+      border-radius: 0;
+    }
   }
 </style>
