@@ -25,7 +25,7 @@ func TestAPIKeysOverREST(t *testing.T) {
 	}
 	r.json(t, &made)
 	if !apikeys.LooksLikeKey(made.Secret) || made.Key.Prefix != made.Secret[:12] || made.Key.Status != "active" ||
-		strings.Join(made.Key.Scopes, " ") != "events:read venues:read images:read audit:read" {
+		strings.Join(made.Key.Scopes, " ") != "events:read venues:read images:read social:read audit:read" {
 		t.Fatalf("made %+v", made)
 	}
 	if d := made.Key.ExpiresAt.Sub(made.Key.CreatedAt).Hours(); d != 90*24 {

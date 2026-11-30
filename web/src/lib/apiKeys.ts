@@ -35,6 +35,8 @@ export const scopes: Scope[] = [
   { id: 'venues:write', label: 'Add and edit venues' },
   { id: 'images:read', label: 'Read images' },
   { id: 'images:write', label: 'Upload images' },
+  { id: 'social:read', label: 'Read social posts and connection status' },
+  { id: 'social:write', label: 'Edit, send and skip social posts; pause posting' },
   { id: 'audit:read', label: 'Read the audit log' },
   { id: 'organizers:admin', label: 'Invite and remove organizers', adminOnly: true },
 ];

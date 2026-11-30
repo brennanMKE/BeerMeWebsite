@@ -2,6 +2,7 @@ package apikeys
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,13 +11,21 @@ import (
 
 // TestScopesMatchMigration keeps the database's scope check and Known in step.
 func TestScopesMatchMigration(t *testing.T) {
-	b, err := os.ReadFile("../../migrations/0003_api_keys.sql")
-	if err != nil {
-		t.Fatal(err)
+	// The last migration that sets the check is the one in force.
+	files, _ := filepath.Glob("../../migrations/*.sql")
+	slices.Sort(files)
+	var m [][]byte
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if all := regexp.MustCompile(`(?s)scopes <@ ARRAY\[(.*?)\]`).FindAllSubmatch(b, -1); len(all) > 0 {
+			m = all[len(all)-1]
+		}
 	}
-	m := regexp.MustCompile(`(?s)scopes <@ ARRAY\[(.*?)\]`).FindSubmatch(b)
 	if m == nil {
-		t.Fatal("no scope check in the migration")
+		t.Fatal("no scope check in the migrations")
 	}
 	var got []string
 	for _, s := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1) {
@@ -42,7 +51,7 @@ func TestSecrets(t *testing.T) {
 	if p := Preset(PresetAll, false); slices.Contains(p, OrganizersAdmin) || len(p) != len(Known)-1 {
 		t.Errorf("all for a non-admin = %v", p)
 	}
-	if p := Preset(PresetReadOnly, true); len(p) != 4 {
+	if p := Preset(PresetReadOnly, true); len(p) != 5 {
 		t.Errorf("read-only = %v", p)
 	}
 }

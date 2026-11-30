@@ -3,6 +3,7 @@ package config
 
 import (
 	"bufio"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -33,6 +34,12 @@ type Config struct {
 	PortikoClientID     string
 	PortikoClientSecret string
 	AdminEmail          string // the first admin; matched against the verified email
+
+	// Social posting (PRD §5.4, docs/social-posts.md). EncryptionKey seals
+	// the saved Bluesky and Mastodon credentials; nil turns connections off.
+	EncryptionKey []byte // 32 bytes, from ENCRYPTION_KEY as 64 hex characters
+	SocialDryRun  bool   // SOCIAL_DRY_RUN=1: record what would be sent, call no network
+	SocialPaused  bool   // SOCIAL_PAUSED=1: send nothing
 }
 
 // SignInEnabled reports whether organizer sign-in is configured.
@@ -69,8 +76,19 @@ func Load(envFile string) (*Config, error) {
 		PortikoClientID:     os.Getenv("PORTIKO_CLIENT_ID"),
 		PortikoClientSecret: os.Getenv("PORTIKO_CLIENT_SECRET"),
 		AdminEmail:          strings.ToLower(strings.TrimSpace(os.Getenv("ADMIN_EMAIL"))),
+
+		SocialDryRun: flag("SOCIAL_DRY_RUN"),
+		SocialPaused: flag("SOCIAL_PAUSED"),
 	}
 	var errs []error
+	if k := strings.TrimSpace(os.Getenv("ENCRYPTION_KEY")); k != "" {
+		b, err := hex.DecodeString(k)
+		if err != nil || len(b) != 32 {
+			errs = append(errs, errors.New("ENCRYPTION_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)"))
+		} else {
+			c.EncryptionKey = b
+		}
+	}
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}
@@ -105,6 +123,15 @@ func listenAddr() string {
 		return "127.0.0.1:" + p
 	}
 	return "127.0.0.1:8090"
+}
+
+// flag reads a switch: 1, true, yes or on.
+func flag(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
 }
 
 func get(key, def string) string {

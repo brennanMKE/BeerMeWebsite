@@ -14,13 +14,17 @@ const (
 	VenuesWrite     = "venues:write"
 	ImagesRead      = "images:read"
 	ImagesWrite     = "images:write"
+	SocialRead      = "social:read"  // social posts and connection status, never credentials
+	SocialWrite     = "social:write" // edit, send and skip posts; pause posting
 	AuditRead       = "audit:read"
 	OrganizersAdmin = "organizers:admin" // only an admin organizer may hold it
 )
 
-// Known is every scope, in display order. Migration 0003's api_keys
-// scopes check must hold exactly this set (TestScopesMatchMigration).
-var Known = []string{EventsRead, EventsWrite, VenuesRead, VenuesWrite, ImagesRead, ImagesWrite, AuditRead, OrganizersAdmin}
+// Known is every scope, in display order. The api_keys scopes check in the
+// latest migration that sets it (0004) must hold exactly this set
+// (TestScopesMatchMigration).
+var Known = []string{EventsRead, EventsWrite, VenuesRead, VenuesWrite, ImagesRead, ImagesWrite,
+	SocialRead, SocialWrite, AuditRead, OrganizersAdmin}
 
 // Presets name common scope sets.
 const (
