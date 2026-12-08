@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/mail"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,30 +14,32 @@ import (
 	"github.com/brennanMKE/BeerMeWebsite/internal/paging"
 )
 
-// OrganizerView is an organizer, or an invitation not yet taken up.
+// OrganizerView is an organizer, or an email invitation from before invite
+// links that no one has taken up. It names people, never by email address.
 type OrganizerView struct {
 	ID           string     `json:"id"`
-	Email        string     `json:"email"`
 	Name         string     `json:"name"`
 	IsAdmin      bool       `json:"isAdmin"`
-	Status       string     `json:"status" jsonschema:"active, invited (has not signed in yet) or disabled"`
+	Status       string     `json:"status" jsonschema:"active, invited (an email invitation not yet taken up) or disabled"`
 	CreatedAt    time.Time  `json:"createdAt"`
 	LastSignInAt *time.Time `json:"lastSignInAt"`
 }
 
-const organizerCols = `id, email, display_name, is_admin, created_at, last_sign_in_at,
+const organizerCols = `id, display_name, is_admin, created_at, last_sign_in_at,
 	CASE WHEN disabled_at IS NOT NULL THEN 'disabled' WHEN subject IS NULL THEN 'invited' ELSE 'active' END`
 
 func scanOrganizer(row pgx.Row) (OrganizerView, error) {
 	var o OrganizerView
-	err := row.Scan(&o.ID, &o.Email, &o.Name, &o.IsAdmin, &o.CreatedAt, &o.LastSignInAt, &o.Status)
+	err := row.Scan(&o.ID, &o.Name, &o.IsAdmin, &o.CreatedAt, &o.LastSignInAt, &o.Status)
+	o.Name = personName(o.Name, "Unnamed organizer")
 	return o, err
 }
 
-// ListOrganizers lists everyone who is, was or is invited to be an organizer.
+// ListOrganizers lists everyone who is or was an organizer, and old email
+// invitations not yet taken up.
 func (s *Service) ListOrganizers(ctx context.Context) ([]OrganizerView, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT `+organizerCols+` FROM organizers
-		ORDER BY disabled_at IS NOT NULL, lower(email)`)
+		ORDER BY disabled_at IS NOT NULL, subject IS NULL, lower(display_name), created_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -53,51 +53,6 @@ func (s *Service) ListOrganizers(ctx context.Context) ([]OrganizerView, error) {
 		out = append(out, o)
 	}
 	return out, rows.Err()
-}
-
-// Invite is a new organizer.
-type Invite struct {
-	Email   string `json:"email" jsonschema:"the address they sign in to accounts.beerbeerbeer.me with"`
-	Name    string `json:"name,omitempty"`
-	IsAdmin bool   `json:"isAdmin,omitempty" jsonschema:"may manage organizers too"`
-}
-
-// InviteOrganizer lets email become an organizer: the first sign-in with
-// that verified address claims the invitation (auth.SignIn). Inviting a
-// disabled organizer enables them again.
-func (s *Service) InviteOrganizer(ctx context.Context, in Invite) (OrganizerView, error) {
-	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
-		return OrganizerView{}, apierr.Field("email", "Give one email address, such as someone@example.com.")
-	}
-	inviter, _ := auth.OrganizerFrom(ctx)
-	var o OrganizerView
-	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		var inviterID *string
-		if inviter != nil {
-			inviterID = &inviter.ID
-		}
-		var disabled bool
-		err := tx.QueryRow(ctx, `SELECT disabled_at IS NOT NULL FROM organizers WHERE lower(email) = $1 FOR UPDATE`, email).Scan(&disabled)
-		action := "organizer.invited"
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			o, err = scanOrganizer(tx.QueryRow(ctx, `INSERT INTO organizers (email, display_name, is_admin, invited_by)
-				VALUES ($1, $2, $3, $4) RETURNING `+organizerCols, email, strings.TrimSpace(in.Name), in.IsAdmin, inviterID))
-		case err != nil:
-		case disabled:
-			action = "organizer.enabled"
-			o, err = scanOrganizer(tx.QueryRow(ctx, `UPDATE organizers SET disabled_at = NULL, is_admin = $2
-				WHERE lower(email) = $1 RETURNING `+organizerCols, email, in.IsAdmin))
-		default:
-			return apierr.Conflict("%s is already an organizer or invited; list_organizers shows them.", email)
-		}
-		if err != nil {
-			return err
-		}
-		return audit.Write(ctx, tx, action, "organizer:"+o.ID, map[string]any{"email": email, "is_admin": in.IsAdmin})
-	})
-	return o, err
 }
 
 // RemoveResult says what removing did.
@@ -119,10 +74,11 @@ func (s *Service) RemoveOrganizer(ctx context.Context, id string) (RemoveResult,
 	}
 	res := RemoveResult{ID: id}
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		var email string
+		var name string
 		var invited, admin, disabled bool
-		err := tx.QueryRow(ctx, `SELECT email, subject IS NULL, is_admin, disabled_at IS NOT NULL FROM organizers WHERE id = $1 FOR UPDATE`, id).
-			Scan(&email, &invited, &admin, &disabled)
+		err := tx.QueryRow(ctx, `SELECT display_name, subject IS NULL, is_admin, disabled_at IS NOT NULL FROM organizers WHERE id = $1 FOR UPDATE`, id).
+			Scan(&name, &invited, &admin, &disabled)
+		name = personName(name, "That organizer")
 		if errors.Is(err, pgx.ErrNoRows) {
 			return notFound
 		}
@@ -130,7 +86,7 @@ func (s *Service) RemoveOrganizer(ctx context.Context, id string) (RemoveResult,
 			return err
 		}
 		if disabled {
-			return apierr.Conflict("%s is already disabled.", email)
+			return apierr.Conflict("%s is already removed.", name)
 		}
 		if admin && !invited {
 			var others int
@@ -139,7 +95,7 @@ func (s *Service) RemoveOrganizer(ctx context.Context, id string) (RemoveResult,
 				return err
 			}
 			if others == 0 {
-				return apierr.Conflict("%s is the last admin; make another admin first.", email)
+				return apierr.Conflict("%s is the last admin; make another admin first.", name)
 			}
 		}
 		if invited {
@@ -156,7 +112,7 @@ func (s *Service) RemoveOrganizer(ctx context.Context, id string) (RemoveResult,
 				return err
 			}
 		}
-		return audit.Write(ctx, tx, "organizer."+res.Result, "organizer:"+id, map[string]any{"email": email})
+		return audit.Write(ctx, tx, "organizer."+res.Result, "organizer:"+id, nil)
 	})
 	return res, err
 }
@@ -167,7 +123,7 @@ type AuditEntry struct {
 	At      time.Time       `json:"at"`
 	Action  string          `json:"action"`
 	Subject string          `json:"subject"`
-	Actor   string          `json:"actor" jsonschema:"the organizer's email, or empty for the system"`
+	Actor   string          `json:"actor" jsonschema:"the organizer's name, or empty for the system"`
 	Via     string          `json:"via" jsonschema:"session, api_key, mcp or upload; empty before API keys"`
 	KeyName string          `json:"keyName,omitempty" jsonschema:"the API key's name, when one was used"`
 	Detail  json.RawMessage `json:"detail,omitempty"`
@@ -188,7 +144,7 @@ func (s *Service) AuditLog(ctx context.Context, p paging.Page, detail bool) ([]A
 			return nil, nil, err
 		}
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT l.id, l.at, l.action, l.subject, coalesce(o.email, ''), l.via, l.api_key_name, l.detail
+	rows, err := s.Pool.Query(ctx, `SELECT l.id, l.at, l.action, l.subject, coalesce(o.display_name, ''), o.id IS NOT NULL, l.via, l.api_key_name, l.detail
 		FROM audit_log l LEFT JOIN organizers o ON o.id = l.actor
 		WHERE $1::bigint = 0 OR l.id < $1::bigint ORDER BY l.id DESC LIMIT $2`, after.ID, size+1)
 	if err != nil {
@@ -198,8 +154,12 @@ func (s *Service) AuditLog(ctx context.Context, p paging.Page, detail bool) ([]A
 	out := []AuditEntry{}
 	for rows.Next() {
 		var e AuditEntry
-		if err := rows.Scan(&e.ID, &e.At, &e.Action, &e.Subject, &e.Actor, &e.Via, &e.KeyName, &e.Detail); err != nil {
+		var hasActor bool
+		if err := rows.Scan(&e.ID, &e.At, &e.Action, &e.Subject, &e.Actor, &hasActor, &e.Via, &e.KeyName, &e.Detail); err != nil {
 			return nil, nil, err
+		}
+		if hasActor {
+			e.Actor = personName(e.Actor, "An organizer")
 		}
 		if len(out) == size {
 			return out, paging.Encode(map[string]int64{"id": out[len(out)-1].ID}), nil

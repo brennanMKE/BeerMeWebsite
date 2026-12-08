@@ -108,6 +108,10 @@ type ticketOut struct {
 	Note      string    `json:"note"`
 }
 
+type inviteIn struct {
+	ID string `json:"id" path:"id" jsonschema:"invite id"`
+}
+
 type organizerIn struct {
 	ID string `json:"id" path:"id" jsonschema:"organizer id"`
 }
@@ -277,16 +281,29 @@ func adminOps(a *admin.Service, keys *apikeys.Store, baseURL string) []apiv1.Ope
 
 		// ---- organizers
 		apiv1.Define(op("list_organizers", get, "/api/v1/admin/organizers", apikeys.OrganizersAdmin,
-			"List organizers and open invitations."),
+			"List organizers, by name."),
 			func(ctx context.Context, _ struct{}) (paging.List[admin.OrganizerView], error) {
 				os, err := a.ListOrganizers(ctx)
 				return paging.NewList(os, nil), err
 			}),
-		apiv1.Define(with(op("invite_organizer", post, "/api/v1/admin/organizers", apikeys.OrganizersAdmin,
-			"Invite an organizer by email; their first sign-in with it joins."),
-			func(o *apiv1.Operation) { o.Status = http.StatusCreated }),
-			func(ctx context.Context, in admin.Invite) (admin.OrganizerView, error) {
-				return a.InviteOrganizer(ctx, in)
+		// Invite links: anyone may list them with organizers:admin, but making
+		// and revoking one hands people into /admin, so it stays with a
+		// person in the browser (docs/invites.md).
+		apiv1.Define(op("list_invites", get, "/api/v1/admin/invites", apikeys.OrganizersAdmin,
+			"List organizer invite links: open ones and those from the last 90 days."),
+			func(ctx context.Context, _ struct{}) (paging.List[admin.InviteView], error) {
+				vs, err := a.ListInvites(ctx)
+				return paging.NewList(vs, nil), err
+			}),
+		apiv1.Define(apiv1.Operation{Name: "create_invite", Method: post, Path: "/api/v1/admin/invites", Access: apiv1.SessionOnly,
+			Status: http.StatusCreated, Summary: "Make a single-use organizer invite link; the link is shown once. Admins only."},
+			func(ctx context.Context, in admin.NewInvite) (admin.CreatedInvite, error) {
+				return a.CreateInvite(ctx, baseURL, in)
+			}),
+		apiv1.Define(apiv1.Operation{Name: "revoke_invite", Method: del, Path: "/api/v1/admin/invites/{id}", Access: apiv1.SessionOnly,
+			Destructive: true, Summary: "Revoke an organizer invite link; it stops working at once. Admins only."},
+			func(ctx context.Context, in inviteIn) (admin.InviteView, error) {
+				return a.RevokeInvite(ctx, in.ID)
 			}),
 		apiv1.Define(with(op("remove_organizer", del, "/api/v1/admin/organizers/{id}", apikeys.OrganizersAdmin,
 			"Remove an organizer: withdraws an invitation, or disables them and their API keys."),
