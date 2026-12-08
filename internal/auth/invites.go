@@ -6,7 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"strings"
+
+	"github.com/Kolonnade/Portiko/rp"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -161,4 +164,60 @@ func RedeemInvite(ctx context.Context, pool *pgxpool.Pool, code, subject, email,
 		return "", err
 	}
 	return res, nil
+}
+
+// JoinView is what the join page shows: where the person stands with the
+// invite they opened. It names no email address.
+type JoinView struct {
+	State         string      `json:"state"` // invalid, signin, ready, already, taken, unavailable
+	Invite        *InviteInfo `json:"invite,omitempty"`
+	Name          string      `json:"name,omitempty"` // the signed-in person
+	SignInEnabled bool        `json:"signInEnabled"`
+}
+
+// Join describes the invite code for r's person; run it under Optional.
+// taken asks it to say the last try failed because the account's address
+// belongs to another organizer.
+func (a *Auth) Join(r *http.Request, code string, taken bool) JoinView {
+	v := JoinView{SignInEnabled: a.Enabled()}
+	if a.state.Load() == nil {
+		v.State = "unavailable"
+		return v
+	}
+	info, err := LookupInvite(r.Context(), a.pool, code)
+	if err != nil {
+		if !errors.Is(err, ErrInviteInvalid) {
+			a.log.Error("invite lookup", "err", err)
+		}
+		v.State = "invalid"
+		return v
+	}
+	v.Invite = &info
+	s, ok := rp.SessionFrom(r.Context())
+	if !ok {
+		v.State = "signin"
+		return v
+	}
+	v.Name = notEmail(s.Name)
+	o, err := a.OrganizerBySubject(r.Context(), s.Subject)
+	switch {
+	case taken:
+		v.State = "taken"
+	case err == nil && (o.IsAdmin || !info.IsAdmin):
+		v.State = "already"
+	default:
+		v.State = "ready"
+	}
+	return v
+}
+
+// Redeem uses the invite code for r's signed-in person; run it under
+// Optional. ok is false when no one is signed in.
+func (a *Auth) Redeem(r *http.Request, code string) (res JoinResult, ok bool, err error) {
+	s, signedIn := rp.SessionFrom(r.Context())
+	if a.state.Load() == nil || !signedIn {
+		return "", false, nil
+	}
+	res, err = RedeemInvite(r.Context(), a.pool, code, s.Subject, s.Email, s.Name)
+	return res, true, err
 }

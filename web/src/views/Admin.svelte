@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { Me } from '../lib/types';
   import './admin/admin.css';
   import ConfirmDialog from './admin/ConfirmDialog.svelte';
@@ -9,6 +9,7 @@
   import ApiKeys from './admin/ApiKeys.svelte';
   import Settings from './admin/Settings.svelte';
   import { link, route } from './admin/router.svelte';
+  import { flash } from './admin/dialog.svelte';
 
   let { me }: { me: Me } = $props();
   // A name only, never an email address (the server sends none).
@@ -23,6 +24,15 @@
     return { kind: 'list' as const, id: null };
   });
   const labels = { event: 'Event', list: 'Events', keys: 'API keys', settings: 'Settings' };
+
+  // Coming back from the join page (/admin?joined=…): say so once.
+  onMount(() => {
+    const joined = new URLSearchParams(location.search).get('joined');
+    if (joined && me.organizer) {
+      flash(joined === 'made_admin' ? "You're an admin now." : 'Welcome! You’re an organizer now.');
+      history.replaceState(history.state, '', location.pathname);
+    }
+  });
 
   // Going to another screen moves keyboard and screen-reader focus to it,
   // as a page load would.

@@ -25,6 +25,10 @@
   {#await import('./views/Admin.svelte') then Admin}
     <Admin.default me={data.me} />
   {/await}
+{:else if data?.view === 'join'}
+  {#await import('./views/Join.svelte') then Join}
+    <Join.default join={data.join} />
+  {/await}
 {:else if data?.view === 'notfound'}
   <NotFound />
 {:else if failed}

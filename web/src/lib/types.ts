@@ -83,8 +83,17 @@ export interface Me {
   accountsUrl?: string;
 }
 
+// Mirrors internal/auth.JoinView: the join page for an organizer invite.
+export interface JoinView {
+  state: 'invalid' | 'signin' | 'ready' | 'already' | 'taken' | 'unavailable';
+  invite?: { inviter: string; note?: string; isAdmin: boolean };
+  name?: string;
+  signInEnabled: boolean;
+}
+
 export type PageData =
   | { view: 'home'; home: Home }
   | { view: 'location'; page: LocationPage }
   | { view: 'admin'; me: Me }
+  | { view: 'join'; join: JoinView }
   | { view: 'notfound' };

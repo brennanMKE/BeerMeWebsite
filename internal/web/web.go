@@ -75,6 +75,9 @@ func (s *Server) routes(mux Mux) {
 		// The editor's own pages: /admin/events, /admin/events/new, /admin/events/{id}.
 		mux.Handle("GET /admin/{page}", s.Auth.Require(http.HandlerFunc(s.admin)))
 		mux.Handle("GET /admin/events/{id}", s.Auth.Require(http.HandlerFunc(s.admin)))
+		mux.HandleFunc("GET /join/{code}", s.joinLink)
+		mux.Handle("GET /join", s.Auth.Optional(http.HandlerFunc(s.joinPage)))
+		mux.Handle("POST /join", s.Auth.Optional(http.HandlerFunc(s.joinPost)))
 	}
 	if s.API != nil {
 		apiv1.Mount(mux, s.API)
