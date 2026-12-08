@@ -7,6 +7,7 @@
   import EventList from './admin/EventList.svelte';
   import Notice from './admin/Notice.svelte';
   import ApiKeys from './admin/ApiKeys.svelte';
+  import Organizers from './admin/Organizers.svelte';
   import Settings from './admin/Settings.svelte';
   import { link, route } from './admin/router.svelte';
   import { flash } from './admin/dialog.svelte';
@@ -21,9 +22,10 @@
     if (m) return { kind: 'event' as const, id: m[1] === 'new' ? null : m[1] };
     if (/^\/admin\/keys\/?$/.test(route.path)) return { kind: 'keys' as const, id: null };
     if (/^\/admin\/settings\/?$/.test(route.path)) return { kind: 'settings' as const, id: null };
+    if (/^\/admin\/organizers\/?$/.test(route.path)) return { kind: 'organizers' as const, id: null };
     return { kind: 'list' as const, id: null };
   });
-  const labels = { event: 'Event', list: 'Events', keys: 'API keys', settings: 'Settings' };
+  const labels = { event: 'Event', list: 'Events', keys: 'API keys', settings: 'Settings', organizers: 'Organizers' };
 
   // Coming back from the join page (/admin?joined=…): say so once.
   onMount(() => {
@@ -66,6 +68,7 @@
           <a href="/admin/events" onclick={link} aria-current={page.kind === 'list' || page.kind === 'event' ? 'page' : undefined}>Events</a>
           <a href="/admin/keys" onclick={link} aria-current={page.kind === 'keys' ? 'page' : undefined}>API keys</a>
           {#if me.organizer.isAdmin}
+            <a href="/admin/organizers" onclick={link} aria-current={page.kind === 'organizers' ? 'page' : undefined}>Organizers</a>
             <a href="/admin/settings" onclick={link} aria-current={page.kind === 'settings' ? 'page' : undefined}>Settings</a>
           {/if}
         </nav>
@@ -91,7 +94,7 @@
       </p>
       <section
         class="panel"
-        class:card={page.kind === 'keys' || page.kind === 'settings'}
+        class:card={page.kind === 'keys' || page.kind === 'settings' || page.kind === 'organizers'}
         tabindex="-1"
         aria-label={labels[page.kind]}
         bind:this={panel}
@@ -101,6 +104,8 @@
             <EventEditor {slug} id={page.id} />
           {:else if page.kind === 'settings'}
             <Settings {slug} isAdmin={me.organizer.isAdmin} />
+          {:else if page.kind === 'organizers' && me.organizer.isAdmin}
+            <Organizers meId={me.organizer.id} />
           {:else if page.kind === 'keys'}
             <ApiKeys isAdmin={me.organizer.isAdmin} />
           {:else}
