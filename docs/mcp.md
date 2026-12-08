@@ -112,7 +112,7 @@ cannot call, a tool outside its scopes.
 | `create_venue`, `update_venue` | `venues:write` | |
 | `list_images` | `images:read` | |
 | `create_image_upload` | `images:write` | see Images |
-| `list_organizers`, `invite_organizer` | `organizers:admin` | admin organizers only |
+| `list_organizers`, `list_invites` | `organizers:admin` | admin organizers only; invite links are made in `/admin`, not over MCP |
 | `remove_organizer` | `organizers:admin` | **DESTRUCTIVE** |
 | `list_social_posts`, `get_social_post` | `social:read` | an event's Bluesky and Mastodon posts ([social-posts.md](social-posts.md)) |
 | `get_social_status` | `social:read` | connected accounts (never credentials), templates, paused, dry run |

@@ -84,7 +84,7 @@ Organizers make, list and revoke **their own** keys at **`/admin/keys`**.
 | `social:read` | read an event's social posts and a location's social status; never credentials |
 | `social:write` | edit, send now and skip social posts; pause posting (includes `social:read`). Resuming also needs an admin organizer |
 | `audit:read` | read the audit log |
-| `organizers:admin` | list, invite and remove organizers. Only an admin organizer can hold it, and it stops working if they stop being an admin |
+| `organizers:admin` | list organizers and invites, and remove organizers. Only an admin organizer can hold it, and it stops working if they stop being an admin |
 
 Presets: **read-only** (every `:read` scope) and **all** (every scope the
 organizer may hold). The browser session can do everything its organizer can.
@@ -164,7 +164,8 @@ Admin:
 | `upload_image` | `POST /api/v1/admin/locations/{slug}/images`, multipart | `images:write` |
 | `create_image_upload` | `POST /api/v1/admin/locations/{slug}/image-uploads` | `images:write` |
 | `list_organizers` | `GET /api/v1/admin/organizers` | `organizers:admin` |
-| `invite_organizer` | `POST /api/v1/admin/organizers` | `organizers:admin` |
+| `list_invites` | `GET /api/v1/admin/invites` | `organizers:admin` |
+| `create_invite`, `revoke_invite` | `POST /api/v1/admin/invites`, `DELETE /api/v1/admin/invites/{id}` | browser session only, admins |
 | `remove_organizer` | `DELETE /api/v1/admin/organizers/{id}` | `organizers:admin` |
 | `list_social_posts` | `GET /api/v1/admin/events/{id}/social-posts` | `social:read` |
 | `get_social_post` | `GET /api/v1/admin/social-posts/{id}` | `social:read` |
@@ -207,11 +208,12 @@ why).
   never sent twice, and an edit after it went marks it `stale` rather than
   reposting. Credentials are saved only from an admin's browser session and
   never come back from any operation.
-- **Organizers:** an invitation is claimed by the first sign-in with that
-  verified email at accounts.beerbeerbeer.me. Removing someone who never
-  signed in deletes the invitation; anyone else is disabled, which signs them
-  out of `/admin` and stops their keys. Nobody can remove themselves or the
-  last admin. Inviting a disabled organizer enables them again.
+- **Organizers** ([invites.md](invites.md)): an admin invites someone with
+  a single-use link made in `/admin/organizers`; making and revoking links
+  is browser-session only, never an API key. Organizers are named, never
+  given by email address. Removing someone disables them, which signs them
+  out of `/admin` and stops their keys; an invite link brings them back.
+  Nobody can remove themselves or the last admin.
 
 ## Examples
 

@@ -128,7 +128,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Venues**: name, address, Yelp URL, map URL, default photo. Venues are reused (Fieldwork has hosted twice).
 - **Images**: upload banner and photo through Poikile (pre-signed PUT), pick an existing one, crop focal point for the banner.
 - **Locations** *(after launch)*: name, slug, description, time zone, default start/end time, profile and banner image. Admin only. Bluesky and Mastodon connections are already in Settings.
-- **Organizers**: invite by code, remove, mark admin. Admin only.
+- **Organizers**: invite with a single-use link, remove; an admin invite makes an organizer an admin. Admin only. Built 2026-12-08 ([docs/invites.md](docs/invites.md)).
 - **Social posts**: see and edit the drafts for each event before they go out (§5.4).
 - **Audit log**: who changed what, when.
 - **Short links** and **Luma** status per event (§5.6, §5.7).
@@ -153,7 +153,7 @@ All under `/admin/`, behind a Portiko session. **Modeled on OpenCircuitSF's admi
 - **Each site is a first-party client** registered at the provider, which lists it under "Your sites" on the account page. Registering one: `portiko register-client -first-party -scopes openid,profile,email,offline_access <id> <audience> <redirect>`, then `set-logout-uri`, `set-events-uri`, and (until Kolonnade/Portiko#2) SQL for `display_name` and `post_logout_redirect_uris`. Run it on photon so the secret is never in argv elsewhere.
 - **This site** (www) becomes client `www-beerbeerbeer` ("SF Beer"), audience `https://www.beerbeerbeer.me`, redirect `/auth/callback`, back-channel logout `/auth/backchannel`, events `/auth/events`, post-logout `/`. Its secret is already in the vault (`beer_me.prod.photon.beerme.portiko_client_secret`).
 - The site is a relying party through Portiko's `rp` and `rp/session/pgstore`, with `PORTIKO_ISSUER=https://accounts.beerbeerbeer.me`, `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET`. ShortLinks' external mode (ShortLinks #0194) is the working reference. If the provider is down at startup, the public site still serves and sign-in answers 503 until discovery succeeds.
-- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` (and location membership after launch). The first organizer is the address in `ADMIN_EMAIL`; later organizers join by an invite an admin creates, and anyone else who signs in sees "not an organizer".
+- **Authorization is the site's, not Portiko's.** The site keeps an `organizers` table keyed by Portiko subject, with `is_admin` (and location membership after launch). The first organizer is the address in `ADMIN_EMAIL`; later organizers join with an invite link an admin creates (bound to the account that uses it, never to an email address), and anyone else who signs in sees "not an organizer".
 - Cookies are host-only `__Host-` cookies.
 
 Portiko and Poikile are imported as Go modules (`github.com/Kolonnade/Portiko`, `github.com/Kolonnade/Poikile`), pinned to a commit. **Do not copy their code**; open an issue upstream if something needed is unexported. During development a `go.work` in a parent directory may point at local checkouts, as Agora does; the committed `go.mod` must build without it.
@@ -280,7 +280,7 @@ Locations were called chapters until migration `0005_locations.sql`, which renam
 - `events` (id uuid, location_id, venue_id, title, starts_at timestamptz, ends_at, status `draft|published|cancelled`, banner_asset, photo_asset, notes, sequence, luma_url, published_at, updated_at)
 - `assets` (id, location_id, kind, content_type, width, height, alt_text, original_filename, created_by)
 - `organizers` (portiko_subject, display_name, is_admin, created_at, disabled_at); `location_organizers` after launch
-- `invites` (code hash, created_by, expires_at, used_by)
+- `organizer_invites` (code hash, created_by, note, is_admin, expires_at, revoked_at, used_by, used_at)
 - `social_connections` (location_id, network, handle/instance, encrypted credentials, status)
 - `social_posts` (id, event_id, kind, network, body, scheduled_at, state, idempotency_key, remote_id, remote_url, attempts, last_error)
 - `event_links` (event_id, channel, short_key, short_url, campaign_slug, created_at)

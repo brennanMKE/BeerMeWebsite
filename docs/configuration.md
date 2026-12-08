@@ -16,7 +16,7 @@ The server reads its environment, after filling unset variables from `.env` in t
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | | An S3-compatible server such as a local MinIO. |
 | `PORTIKO_ISSUER` | | The sign-in provider, `https://accounts.beerbeerbeer.me`. Unset turns organizer sign-in off (`/admin` says so). |
 | `PORTIKO_CLIENT_ID`, `PORTIKO_CLIENT_SECRET` | | This site's client at the provider (`www-beerbeerbeer`). Required with `PORTIKO_ISSUER`. |
-| `ADMIN_EMAIL` | | The first admin: the first sign-in with this verified email becomes an admin organizer. Others join by invitation. |
+| `ADMIN_EMAIL` | | The first admin: the first sign-in with this verified email becomes an admin organizer. Others join with an invite link an admin makes ([invites.md](invites.md)). |
 
 | `ENCRYPTION_KEY` | | 32 bytes as 64 hex characters (`openssl rand -hex 32`). Seals the saved Bluesky app passwords and Mastodon tokens (AES-256-GCM). Unset turns social connections off; Settings says so and the rest of the site works. Any other value refuses to start. |
 | `SOCIAL_DRY_RUN` | off | `1`: the worker logs and records each post as if sent (`dryRun` on the post) and calls no network. Staging (next.beerbeerbeer.me) runs with it. |
