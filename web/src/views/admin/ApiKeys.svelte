@@ -260,7 +260,8 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     font-weight: 600;
     font-size: 14px;
   }
-  .choice {
+  /* fieldset raises these over admin.css's .field > label and .field input. */
+  fieldset.field .choice {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
@@ -269,10 +270,11 @@ claude mcp add --transport http beerme-admin {origin}/admin/mcp \
     font-size: 14px;
     font-weight: normal;
   }
-  .choice input {
+  fieldset.field .choice input {
     display: inline;
     width: auto;
     margin: 0;
+    padding: 0;
   }
   .scopes {
     margin-left: 22px;
