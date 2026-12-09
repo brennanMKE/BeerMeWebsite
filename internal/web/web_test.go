@@ -77,6 +77,7 @@ func TestAPIRoutes(t *testing.T) {
 		{"POST", "/admin/mcp", "admin-mcp"},
 		{"GET", "/sf/ical", "BEGIN:VCALENDAR"},
 		{"GET", "/admin/keys", "<html"},
+		{"GET", "/admin/docs", "<html"},
 	} {
 		r := httptest.NewRequest(tc.method, tc.path, nil)
 		r.Host = "www.beerbeerbeer.me"

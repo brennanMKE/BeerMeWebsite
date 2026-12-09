@@ -7,6 +7,7 @@
   import { tick } from 'svelte';
   import { keyStatus, keysApi, lastUsed, lifetimes, presetScopes, scopes, type ApiKey } from '../../lib/apiKeys';
   import { ask, flash } from './dialog.svelte';
+  import { link } from './router.svelte';
 
   let { isAdmin = false }: { isAdmin?: boolean } = $props();
 
@@ -100,6 +101,7 @@
 <p class="muted">
   A key lets an agent such as Claude Code, or a script, use the organizer API and the MCP server at
   <code>{origin}/admin/mcp</code>. It acts as you, can do only what you allow, and is shown once.
+  <a href="/admin/docs" onclick={link}>How to use a key</a>.
 </p>
 
 {#if made}
