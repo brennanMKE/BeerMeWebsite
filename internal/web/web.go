@@ -88,7 +88,7 @@ func (s *Server) routes(mux Mux) {
 	if s.AdminMCP != nil {
 		mcpserver.Mount(mux, mcpserver.AdminPath, s.AdminMCP)
 	}
-	mux.Handle("GET /media/{id}", s.Assets.Handler())
+	mux.Handle("GET /media/{id}", s.media())
 	mux.HandleFunc("GET /assets/{file}", s.static)
 	mux.HandleFunc("GET /images/{file}", s.static)
 
@@ -439,4 +439,21 @@ func (s *Server) cacheable(w http.ResponseWriter, r *http.Request, ctype string,
 		return
 	}
 	w.Write(body)
+}
+
+// media serves images: to a signed-in organizer every image, so the editor
+// shows drafts' pictures; to everyone else only the public ones.
+func (s *Server) media() http.Handler {
+	public := s.Assets.Handler()
+	if s.Auth == nil {
+		return public
+	}
+	organizer := s.Assets.OrganizerHandler()
+	return s.Auth.Optional(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.Auth.Me(r).Organizer != nil {
+			organizer.ServeHTTP(w, r)
+			return
+		}
+		public.ServeHTTP(w, r)
+	}))
 }

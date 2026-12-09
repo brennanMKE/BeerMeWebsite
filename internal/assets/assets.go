@@ -146,7 +146,7 @@ func (s *Service) Put(ctx context.Context, u Upload) (string, error) {
 // long public Cache-Control that Apache or a CDN may cache.
 func (s *Service) Handler() http.Handler {
 	return serve.New(serve.Config{
-		Resolver:     resolver{s.Locations},
+		Resolver:     resolver{store: s.Locations},
 		Provider:     s.Provider,
 		Cache:        s.Cache,
 		Variants:     Sizes,
@@ -154,17 +154,34 @@ func (s *Service) Handler() http.Handler {
 	})
 }
 
+// OrganizerHandler serves any of the site's images, drafts' and unattached
+// uploads included, for a signed-in organizer: the editor shows them before
+// anything is published. Responses are private, so no shared cache keeps an
+// image the public may not see.
+func (s *Service) OrganizerHandler() http.Handler {
+	return serve.New(serve.Config{
+		Resolver:     resolver{store: s.Locations, all: true},
+		Provider:     s.Provider,
+		Cache:        s.Cache,
+		Variants:     Sizes,
+		CacheControl: "private, max-age=1800",
+	})
+}
+
 // resolver lets anyone see an image attached to a location, a venue, a
-// published event, or imported from the old site; nothing else (drafts'
-// images wait for organizer sign-in).
-type resolver struct{ store *locations.Store }
+// published event, or imported from the old site; with all, it serves every
+// image (OrganizerHandler).
+type resolver struct {
+	store *locations.Store
+	all   bool
+}
 
 func (r resolver) Resolve(req *http.Request, id, size string) (serve.Asset, error) {
 	if !bucket.IsUUID(id) {
 		return serve.Asset{}, serve.ErrNotFound
 	}
 	a, err := r.store.Asset(req.Context(), id)
-	if err != nil || !a.Public {
+	if err != nil || !(a.Public || r.all) {
 		return serve.Asset{}, serve.ErrNotFound
 	}
 	v, ok := a.Variant(size)
