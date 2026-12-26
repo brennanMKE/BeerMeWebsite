@@ -444,7 +444,7 @@ func (s *Server) cacheable(w http.ResponseWriter, r *http.Request, ctype string,
 // media serves images: to a signed-in organizer every image, so the editor
 // shows drafts' pictures; to everyone else only the public ones.
 func (s *Server) media() http.Handler {
-	public := s.Assets.Handler()
+	public := withoutCookies(s.Assets.Handler())
 	if s.Auth == nil {
 		return public
 	}
@@ -456,4 +456,13 @@ func (s *Server) media() http.Handler {
 		}
 		public.ServeHTTP(w, r)
 	}))
+}
+
+// withoutCookies drops any cookie set so far, for a response that shared
+// caches may store: Optional can renew the visitor's session cookie.
+func withoutCookies(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Del("Set-Cookie")
+		next.ServeHTTP(w, r)
+	})
 }
