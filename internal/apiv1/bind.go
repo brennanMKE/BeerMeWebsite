@@ -184,7 +184,7 @@ func decodeObject(op Operation, raw []byte, ptr any) *apierr.Error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(ptr); err != nil {
-		return decodeError(op, err)
+		return decodeError(op, reflect.TypeOf(ptr), err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return apierr.Invalid("The arguments must be exactly one JSON object.")
@@ -192,7 +192,7 @@ func decodeObject(op Operation, raw []byte, ptr any) *apierr.Error {
 	return nil
 }
 
-func decodeError(op Operation, err error) *apierr.Error {
+func decodeError(op Operation, input reflect.Type, err error) *apierr.Error {
 	var typeErr *json.UnmarshalTypeError
 	msg := err.Error()
 	switch {
@@ -203,13 +203,44 @@ func decodeError(op Operation, err error) *apierr.Error {
 		}
 		return apierr.Field(name, "%s is not a field of %s. It takes: %s.", name, op.Name, fieldList(op))
 	case errors.As(err, &typeErr):
-		field := typeErr.Field
+		field := jsonPath(input, typeErr.Field)
 		if field == "" {
 			field = "body"
 		}
 		return apierr.Field(field, "%s must be %s.", field, kindPhrase(typeErr.Type))
 	}
 	return apierr.Invalid("The body is not valid JSON.")
+}
+
+// jsonPath drops the names of embedded structs from an UnmarshalTypeError's
+// field path. Go 1.26 includes them ("EventInput.notes") and Go 1.27 does
+// not; they are not in the JSON the caller sent.
+func jsonPath(t reflect.Type, path string) string {
+	var out []string
+	for _, name := range strings.Split(path, ".") {
+		for t != nil && (t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice) {
+			t = t.Elem()
+		}
+		var next reflect.Type
+		embedded := false
+		if t != nil && t.Kind() == reflect.Struct {
+			for _, f := range reflect.VisibleFields(t) {
+				tag, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+				if f.Anonymous && tag == "" && f.Name == name {
+					next, embedded = f.Type, true
+					break
+				}
+				if tag == name || tag == "" && f.Name == name {
+					next = f.Type
+				}
+			}
+		}
+		if !embedded {
+			out = append(out, name)
+		}
+		t = next
+	}
+	return strings.Join(out, ".")
 }
 
 func fieldList(op Operation) string {
